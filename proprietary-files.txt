@@ -23,3 +23,21 @@ vendor/firmware/mfc_fw.bin:vendor/firmware/s5p-mfc-v10.fw|f055d7e10134bad30021d6
 # 32-bit blobs, and its Widevine needs a TEE that the mainline kernel does
 # not have. Without a TEE the service runs at security level 3.
 vendor/bin/hw/android.hardware.drm-service.widevine-v17|6b9ef4efe18769e3816de1f338f7b67af49afd84
+
+# SS315AP - Exynos7870-labs/android_vendor_samsung_gtaxllte e04b9855 (arm64)
+-vendor/bin/cbd|3501bc4a474ad9cf970fba283591dc7a10e60413
+-vendor/bin/hw/rild;MODULE_SUFFIX=-gtaxllte|2982c9628c9f8f82ff579cdb1273baed47112dfc
+vendor/etc/plmn_delta.bin|6a826cb6a8a1d460403ab2ebccf4f0d7be546ce6
+vendor/etc/plmn_delta_attaio.bin|751a1c7105f1c03fc196689c2a71e2c69aa14e1f
+vendor/etc/plmn_delta_hktw.bin|97a5a4747e8c32d463d8f26254257309b8a03a63
+vendor/etc/plmn_delta_usagsm.bin|9a25ec9e9da16ed2f8a9db07f037fe08283b24e5
+vendor/etc/plmn_se13.bin|4d6bb7105b5b5645530e4e838071fb8150f45223
+-vendor/lib64/libengmode_client.so|0b9017f7d50e404e96134e382525434036b11b18
+-vendor/lib64/libvkmanager_vendor.so|58ff76e9407725382cb268481a8983a16423f5c6
+-vendor/lib64/libfloatingfeature.so|e895dd52dfed4c32aef15a5555519063c658e11d
+-vendor/lib64/libril.so;MODULE_SUFFIX=-gtaxllte|ae21d2979f849435331f7e5c224dd1ce61615eba
+-vendor/lib64/libsec-ril.so|fb4bb4fca3bedf95e7e46273d2d27be9b48e962e|7ca4765fe01918eadbd6bce0da0e1d1ba751850a
+-vendor/lib64/libsecnativefeature.so|beba21a227a43849d565982c7c3850bdc52552b9
+-vendor/lib64/libsemnativecarrierfeature.so|ca44453cf7cca968606b56936be7de0d214d74be
+-vendor/lib64/vendor.samsung.hardware.radio.bridge@2.0.so|be8b1643c70fcb9c31e062bfc7ac771097770b05
+-vendor/lib64/vendor.samsung.hardware.radio.channel@2.0.so|8cc8d203c16e7239820eecc53de23bcf69da8cdd

@@ -31,3 +31,10 @@ parallel_ueventd_main_loop enabled
 # exynos-drm's render node: minigbm takes the first node that opens, which
 # must be panfrost (renderD129). Assumes exynos-drm always gets renderD128.
 /dev/dri/renderD128	0000	root	root
+
+# Samsung SIPC5
+/dev/umts_ipc0 0660 radio radio
+/dev/umts_ipc1 0660 radio radio
+/dev/umts_rfs0 0660 radio radio
+/dev/umts_boot0 0660 radio radio
+/dev/multipdp 0660 radio radio

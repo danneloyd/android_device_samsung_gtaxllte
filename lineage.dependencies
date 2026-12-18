@@ -18,5 +18,9 @@
   {
     "repository": "android_external_tinyhal",
     "target_path": "external/tinyhal"
+  },
+  {
+    "repository": "android_hardware_samsung",
+    "target_path": "hardware/samsung"
   }
 ]

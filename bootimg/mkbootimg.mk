@@ -25,7 +25,9 @@ GTAXL_DTC := $(HOST_OUT_EXECUTABLES)/dtc
 # Rev06 board data from the tested SM-T585 Debian 1.1.1 DTB.
 GTAXL_DTB := $(GTAXL_DT_DIR)/exynos7870-gtaxllte-rev06.dtb
 GTAXL_LZ4 := $(HOST_OUT_EXECUTABLES)/lz4
-$(GTAXL_DTB): $(DEVICE_PATH)/kernels/exynos7870/exynos7870-gtaxllte-rev06.dts $(GTAXL_DTC)
+GTAXL_BOARD_DIR := $(DEVICE_PATH)/kernels/exynos7870
+$(GTAXL_DTB): $(GTAXL_BOARD_DIR)/gtaxllte-radio.dts $(GTAXL_BOARD_DIR)/ss315ap.dtsi \
+              $(GTAXL_BOARD_DIR)/exynos7870-gtaxllte-rev06.dts $(GTAXL_DTC)
 	@mkdir -p $(dir $@)
 	$(hide) $(GTAXL_DTC) -I dts -O dtb -o $@ $<
 

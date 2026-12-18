@@ -33,6 +33,8 @@
 /* Shared register with 64 * 32 words */
 #define MAX_MBOX_NUM	64
 
+bool exynos7870_cp_mailbox_ready(void);
+
 enum mcu_ipc_region {
 	MCU_CP,
 	MCU_GNSS,

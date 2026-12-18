@@ -11,6 +11,7 @@
 */
 
 #include <linux/io.h>
+#include <linux/sizes.h>
 #include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -115,6 +116,9 @@ int shm_get_security_param2(unsigned long mode, u32 bl_size, unsigned long *para
 
 void __iomem *shm_request_region(unsigned long sh_addr, unsigned size)
 {
+	if (pdata.p_sysram_addr && sh_addr == pdata.p_sysram_addr &&
+	    size == pdata.t_sysram_size && size == SZ_4K)
+		return ioremap_wc(sh_addr, size);
 	if (!pdata.p_addr || !size || sh_addr < pdata.p_addr ||
 	    size > pdata.t_size || sh_addr - pdata.p_addr > pdata.t_size - size)
 		return NULL;

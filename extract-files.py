@@ -11,6 +11,7 @@ from extract_utils.fixups_blob import (
     blob_fixup,
     blob_fixups_user_type,
 )
+from extract_utils.fixups_lib import lib_fixups
 from extract_utils.main import (
     ExtractUtils,
     ExtractUtilsModule,
@@ -52,6 +53,10 @@ def ath10k_firmware_container(ctx, file, file_path, *args, **kwargs):
 
 
 blob_fixups: blob_fixups_user_type = {
+    # HIDL transport and HwBinder are part of libhidlbase on this target.
+    'vendor/lib64/libsec-ril.so': blob_fixup()
+        .remove_needed('libhidltransport.so')
+        .remove_needed('libhwbinder.so'),
     'vendor/lib64/hw/gps.default.so': blob_fixup().fix_soname(),
     'vendor/firmware/ath10k/QCA9377/hw1.0/firmware-sdio-5.bin': blob_fixup()
         .call(ath10k_firmware_container, need_tmp_dir=False),
@@ -61,6 +66,10 @@ module = ExtractUtilsModule(
     'gtaxllte',
     'samsung',
     blob_fixups=blob_fixups,
+    lib_fixups={
+        **lib_fixups,
+        'libril': lambda lib, partition: 'libril-gtaxllte',
+    },
 )
 
 if __name__ == '__main__':

@@ -198,7 +198,12 @@ static void test_without_dev(enum mcu_ipc_region id)
 }
 #endif
 
-static bool gnss_ready;
+static bool gnss_ready, cp_ready;
+
+bool exynos7870_cp_mailbox_ready(void)
+{
+	return smp_load_acquire(&cp_ready);
+}
 bool exynos7870_gnss_mailbox_ready(void);
 bool exynos7870_gnss_mailbox_ready(void)
 {
@@ -275,6 +280,8 @@ static int mcu_ipc_probe(struct platform_device *pdev)
 
 	if (id == MCU_GNSS)
 		smp_store_release(&gnss_ready, true);
+	else if (id == MCU_CP)
+		smp_store_release(&cp_ready, true);
 	dev_info(&pdev->dev, "%s: mcu_ipc probe done.\n", __func__);
 
 	return 0;
