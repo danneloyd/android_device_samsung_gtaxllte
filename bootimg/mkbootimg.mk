@@ -22,14 +22,13 @@ GTAXL_SAMSUNG_DT := $(GTAXL_DT_DIR)/stub-dt.img
 GTAXL_CMDLINE := $(GTAXL_DT_DIR)/cmdline.txt
 GTAXL_RECOVERY_CMDLINE_FILE := $(GTAXL_DT_DIR)/recovery-cmdline.txt
 GTAXL_DTC := $(HOST_OUT_EXECUTABLES)/dtc
-# KERNEL_OUT is not defined yet at this point
-GTAXL_DTB := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/arch/arm64/boot/dts/exynos/exynos7870-gtaxllte-decon.dtb
+# Rev06 board data from the tested SM-T585 Debian 1.1.1 DTB.
+GTAXL_DTB := $(GTAXL_DT_DIR)/exynos7870-gtaxllte-rev06.dtb
 GTAXL_LZ4 := $(HOST_OUT_EXECUTABLES)/lz4
-# The kernel build writes the DTB along with the Image: declare it, so that
-# a device tree change alone rebuilds the images
-GTAXL_KERNEL_IMAGE := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/arch/arm64/boot/$(BOARD_KERNEL_IMAGE_NAME)
-$(GTAXL_DTB): $(GTAXL_KERNEL_IMAGE)
-	@test -s $@ || { echo "Missing SM-T585 mainline DTB: $@" >&2; exit 1; }
+$(GTAXL_DTB): $(DEVICE_PATH)/kernels/exynos7870/exynos7870-gtaxllte-rev06.dts $(GTAXL_DTC)
+	@mkdir -p $(dir $@)
+	$(hide) $(GTAXL_DTC) -I dts -O dtb -o $@ $<
+
 # INSTALLED_RAMDISK_TARGET is defined after this file is included and would
 # expand to nothing as a prerequisite.
 GTAXL_RAMDISK := $(PRODUCT_OUT)/ramdisk.img
