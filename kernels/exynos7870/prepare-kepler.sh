@@ -22,3 +22,5 @@ echo "0ad17f1f2f96699d54d859779910b40cbda0f16d36793cbdfb4f0bfd6bb3ad50  $tmp/gns
 cp -R "$here/kepler" "$dest"
 install -m 0644 "$tmp/gnss_firmware.bin" "$dest/gnss_firmware.bin"
 printf '\nobj-y += gtaxl-kepler/\n' >> "$kernel/drivers/misc/Makefile"
+
+sh "$here/prepare-board.sh" "$kernel"

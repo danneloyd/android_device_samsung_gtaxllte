@@ -231,6 +231,3 @@
 		}; /* end of iodevs */
 	}; /* end of mif_pdata */
 };
-
-&mailbox_cp { status = "okay"; };
-&{/cp-shmem} { status = "okay"; };

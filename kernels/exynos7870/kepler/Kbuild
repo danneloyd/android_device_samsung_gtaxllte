@@ -3,3 +3,4 @@ ccflags-y += -I$(src)/include
 obj-y := mcu_ipc/mcu_ipc.o mcu_ipc/shm_ipc.o gtaxl-gnss.o
 gtaxl-gnss-y := gnss_if/gnss_main.o gnss_if/gnss_io_device.o gnss_if/gnss_keplerctl_device.o gnss_if/gnss_link_device_shmem.o gnss_if/gnss_link_device_memory.o gnss_if/pmu-gnss.o gnss_if/gnss_utils.o
 obj-y += sipc/
+obj-y += sm5703-ldo2.o

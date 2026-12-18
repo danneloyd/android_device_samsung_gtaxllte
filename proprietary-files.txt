@@ -26,7 +26,7 @@ vendor/bin/hw/android.hardware.drm-service.widevine-v17|6b9ef4efe18769e3816de1f3
 
 # SS315AP - Exynos7870-labs/android_vendor_samsung_gtaxllte e04b9855 (arm64)
 -vendor/bin/cbd|3501bc4a474ad9cf970fba283591dc7a10e60413
--vendor/bin/hw/rild;MODULE_SUFFIX=-gtaxllte|2982c9628c9f8f82ff579cdb1273baed47112dfc
+-vendor/bin/hw/rild;MODULE_SUFFIX=-gtaxllte;OVERRIDES=libril,libreference-ril|2982c9628c9f8f82ff579cdb1273baed47112dfc
 vendor/etc/plmn_delta.bin|6a826cb6a8a1d460403ab2ebccf4f0d7be546ce6
 vendor/etc/plmn_delta_attaio.bin|751a1c7105f1c03fc196689c2a71e2c69aa14e1f
 vendor/etc/plmn_delta_hktw.bin|97a5a4747e8c32d463d8f26254257309b8a03a63

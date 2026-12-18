@@ -66,6 +66,7 @@ module = ExtractUtilsModule(
     'gtaxllte',
     'samsung',
     blob_fixups=blob_fixups,
+    namespace_imports=['hardware/samsung'],
     lib_fixups={
         **lib_fixups,
         'libril': lambda lib, partition: 'libril-gtaxllte',

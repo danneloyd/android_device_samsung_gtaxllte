@@ -18,6 +18,8 @@ $(call inherit-product, vendor/lineage/config/common_full_tablet.mk)
 # Inherit from device
 $(call inherit-product, device/samsung/gtaxllte/device.mk)
 
+PRODUCT_SOONG_NAMESPACES += hardware/samsung
+
 # The Samsung modem requires the matching RIL instead of the reference daemon.
 PRODUCT_PACKAGES += \
     libprotobuf-cpp-full-3.9.1-vendorcompat \
