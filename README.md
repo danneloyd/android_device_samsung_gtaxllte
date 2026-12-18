@@ -9,3 +9,5 @@ The T580 migration checks USERDATA at mmcblk0p22. The tested factory T585 rev06 
 - [Upstream T580 device tree](https://github.com/alessandro-fontana/android_device_samsung_gtaxlwifi)
 - [T585 LineageOS 21 reference](https://github.com/Exynos7870-labs/android_device_samsung_gtaxllte/tree/lineage-21)
 - [Local manifest](https://github.com/danneloyd/gtaxllte-lineageos)
+
+[Factory partition names and sizes](factory-rev06.tsv) were captured in TWRP on the 16 GB SM-T585 rev06. Sizes are in KiB. This inventory does not specify GPT sector offsets.
