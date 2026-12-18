@@ -108,7 +108,7 @@ TARGET_SKIP_OTA_PACKAGE := false
 TARGET_RELEASETOOLS_EXTENSIONS := $(DEVICE_PATH)
 
 # AVB: the loader ignores vbmeta and the state is orange, so the first stage
-# reads vbmeta (p23) itself and sets up dm-verity on the partitions with
+# reads vbmeta (p24) itself and sets up dm-verity on the partitions with
 # "avb" in the fstab: vendor and vendor_dlkm, not system. boot is not
 # chained: libavb would look for a partition named "boot", and S-BOOT's is
 # BOOT.

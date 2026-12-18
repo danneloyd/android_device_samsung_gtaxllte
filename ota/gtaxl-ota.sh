@@ -20,7 +20,7 @@ BK_DEV=/dev/block/by-name/USERDATA
 SCRATCH=/tmp/gtaxl-ota-scratch
 OTA_DEV=/dev/block/by-name/OTA
 # first LBA of USERDATA after the repartition package
-USERDATA_FIRST=8300544
+USERDATA_FIRST=8310784
 
 log() { echo "gtaxl-ota: $*" | tee -a "$LOG"; }
 die() { log "ERROR: $*"; exit 1; }
