@@ -1,8 +1,7 @@
-# GPS - Broadcom BCM4752
-# From Galaxy A8 2016 (SM-A810S) A810SKSS2CTI1: the stock firmware has only
-# 32-bit blobs. gpsd is modified by blob_fixups in extract-files.py.
-vendor/bin/hw/gpsd|f1789b42062319cba9ef697c6343158197b95bf3|92c07ec07879a5c54d27aa1c29f500d4aa5e1d5c
-vendor/lib64/hw/gps.default.so|7ff3490a1a12f3397a26e2207ad9c3bf93e624a9|ce422828cad509cf0fecff55abec2055fde94789
+# GPS - Samsung Kepler, A720SKSU5CUJ2 via gtaxllte LineageOS 21
+-vendor/bin/hw/gpsd|481d950abc178b5e444dd2e75d4226614c7c4032
+vendor/etc/gnss/ca.pem|c2141d17a4b303abc871b10e153aac09ba5384c1
+-vendor/lib64/hw/gps.default.so|e7130572ed5006dd9c3e792584e650a437dc013e
 
 # Wi-Fi and Bluetooth firmware - Qualcomm QCA9377
 # Wi-Fi firmware, board data and Bluetooth nvm from SM-T580 T580XXS5CTK1

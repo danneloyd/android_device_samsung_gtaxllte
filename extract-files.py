@@ -52,18 +52,7 @@ def ath10k_firmware_container(ctx, file, file_path, *args, **kwargs):
 
 
 blob_fixups: blob_fixups_user_type = {
-    # gpsd does not start with SSLv3_client_method or android.hidl.base@1.0.
-    # libicuuc (absent from vendor) and libgui are linked but unused.
-    'vendor/bin/hw/gpsd': blob_fixup()
-        .binary_regex_replace(b'SSLv3_client_method', b'SSLv23_method\x00\x00\x00\x00\x00\x00')
-        .remove_needed('android.hidl.base@1.0.so')
-        .remove_needed('libicuuc.so')
-        .remove_needed('libgui.so')
-        .binary_regex_replace(b'/data/system/gps/', b'/data/vendor/gps/'),
-    # The SONAME is gps.samsungT0EVOLight64android.so; Soong wants the file name
-    'vendor/lib64/hw/gps.default.so': blob_fixup()
-        .fix_soname()
-        .binary_regex_replace(b'/data/system/gps/', b'/data/vendor/gps/'),
+    'vendor/lib64/hw/gps.default.so': blob_fixup().fix_soname(),
     'vendor/firmware/ath10k/QCA9377/hw1.0/firmware-sdio-5.bin': blob_fixup()
         .call(ath10k_firmware_container, need_tmp_dir=False),
 }  # fmt: skip

@@ -18,16 +18,8 @@ namespace {
 
 using GnssSvInfo = IGnssCallback::GnssSvInfo;
 
-/*
- * The BCM4752 firmware counts GPS weeks on 10 bits from a base before the
- * April 2019 rollover, so fix times come out 1024 weeks early. No real fix
- * predates the rollover: move those forward.
- */
-constexpr int64_t kGpsWeekRolloverMs = 1554595182000LL;
-constexpr int64_t k1024WeeksMs = 1024LL * 7 * 24 * 60 * 60 * 1000;
-
 // gps.h and IGnssCallback capability bits match. Declare only what is
-// served: no AGNSS (SuplEnable="false"), geofence, measurements or nav messages.
+// served: no AGNSS, geofence, measurements or nav messages.
 constexpr uint32_t kCapabilitiesMask =
         GPS_CAPABILITY_SCHEDULING | GPS_CAPABILITY_SINGLE_SHOT | GPS_CAPABILITY_ON_DEMAND_TIME;
 
@@ -142,7 +134,7 @@ void Gnss::reportCapabilitiesAndInfo(const std::shared_ptr<IGnssCallback>& cb) {
     }
     cb->gnssSetCapabilitiesCb(capabilities);
     if (year != 0) {
-        cb->gnssSetSystemInfoCb({.yearOfHw = year, .name = "Broadcom BCM4752"});
+        cb->gnssSetSystemInfoCb({.yearOfHw = year, .name = "Samsung Kepler"});
     }
 }
 
@@ -332,11 +324,6 @@ void Gnss::locationCb(GpsLocation* location) {
     auto cb = callback();
     if (cb == nullptr || location == nullptr) return;
 
-    int64_t timestampMs = location->timestamp;
-    if (timestampMs > 0 && timestampMs < kGpsWeekRolloverMs) {
-        timestampMs += k1024WeeksMs;
-    }
-
     GnssLocation out = {
             // GPS_LOCATION_HAS_* and GnssLocation::HAS_* match
             .gnssLocationFlags = location->flags,
@@ -346,7 +333,7 @@ void Gnss::locationCb(GpsLocation* location) {
             .speedMetersPerSec = location->speed,
             .bearingDegrees = location->bearing,
             .horizontalAccuracyMeters = location->accuracy,
-            .timestampMillis = timestampMs,
+            .timestampMillis = location->timestamp,
             .elapsedRealtime =
                     {
                             .flags = ElapsedRealtime::HAS_TIMESTAMP_NS,
@@ -550,7 +537,7 @@ void Gnss::setSystemInfoCb(const ::GnssSystemInfo* info) {
         cb = sCallback;
     }
     if (cb != nullptr) {
-        cb->gnssSetSystemInfoCb({.yearOfHw = info->year_of_hw, .name = "Broadcom BCM4752"});
+        cb->gnssSetSystemInfoCb({.yearOfHw = info->year_of_hw, .name = "Samsung Kepler"});
     }
 }
 

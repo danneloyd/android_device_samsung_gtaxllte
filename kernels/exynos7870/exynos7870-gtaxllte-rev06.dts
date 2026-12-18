@@ -365,20 +365,64 @@
 			no-map;
 		};
 
-		dram-init@affff000 {
+		cp_dram: dram-init@affff000 {
 			reg = <0x00 0xaffff000 0x1000>;
 			no-map;
 		};
 
-		modem@b0000000 {
+		cp_memory: modem@b0000000 {
 			reg = <0x00 0xb0000000 0x7800000>;
 			no-map;
 		};
 
-		gnss@b7c00000 {
+		kepler_memory: gnss@b7c00000 {
 			reg = <0x00 0xb7c00000 0x400000>;
 			no-map;
 		};
+	};
+
+	cp-shmem {
+		compatible = "samsung,exynos7870-shm_ipc";
+		memory-region = <&cp_memory>, <&cp_dram>;
+		shmem,ipc_offset = <0x7400000>;
+		shmem,ipc_size = <0x400000>;
+		status = "disabled";
+	};
+
+	gnss {
+		memory-region = <&kepler_memory>;
+		compatible = "samsung,gnss_shdmem_if";
+		shmem,name = "KEPLER";
+		shmem,device_node_name = "gnss_ipc";
+		status = "okay";
+		/* ACTIVE WATCHDOG WAKEUP */
+		interrupts = <0 19 4>, <0 478 4>, <0 477 4>;
+		samsung,syscon-phandle = <&kepler_pmu>;
+
+		mbx,int_ap2gnss_bcmd = <0>;
+		mbx,int_ap2gnss_req_fault_info = <1>;
+		mbx,int_ap2gnss_ipc_msg = <2>;
+		mbx,int_ap2gnss_ack_wake_set = <3>;
+		mbx,int_ap2gnss_ack_wake_clr = <4>;
+
+		mbx,irq_gnss2ap_bcmd = <0>;
+		mbx,irq_gnss2ap_rsp_fault_info = <1>;
+		mbx,irq_gnss2ap_ipc_msg = <2>;
+		mbx,irq_gnss2ap_req_wake_clr = <4>;
+
+		mbx,reg_bcmd_ctrl = <0>, <1>, <2>, <3>;
+		mbx,reg_rx_ipc_msg = <4>;
+		mbx,reg_tx_ipc_msg = <5>;
+		mbx,reg_wake_lock = <6>;
+		mbx,reg_rx_head = <10>;
+		mbx,reg_rx_tail = <11>;
+		mbx,reg_tx_head = <12>;
+		mbx,reg_tx_tail = <13>;
+		mbx,reg_fault_info = <22>, <23>, <24>, <25>, <26>, <27>, <28>, <29>,
+							 <30>, <31>;
+
+		shmem,ipc_offset = <0x200000>;
+		shmem,ipc_size = <0x200000>;
 	};
 
 	soc@0 {
@@ -386,6 +430,23 @@
 		ranges = <0x00 0x00 0x00 0x20000000>;
 		#address-cells = <0x01>;
 		#size-cells = <0x01>;
+
+		mailbox_gnss: mailbox@10570000 {
+			compatible = "samsung,exynos-shd-ipc-mailbox";
+			reg = <0x10570000 0x180>;
+			mcu,name = "mcu_ipc_gnss";
+			mcu,id = <1>;
+			interrupts = <0 373 4>;
+		};
+
+		mailbox_cp: mailbox@10500000 {
+			compatible = "samsung,exynos-shd-ipc-mailbox";
+			reg = <0x10500000 0x180>;
+			status = "disabled";
+			mcu,name = "mcu_ipc_cp";
+			mcu,id = <0>;
+			interrupts = <0 369 4>;
+		};
 
 		chipid@10100000 {
 			compatible = "samsung,exynos7870-chipid", "samsung,exynos4210-chipid";
@@ -452,7 +513,7 @@
 			phandle = <0x0b>;
 		};
 
-		system-controller@10480000 {
+		kepler_pmu: system-controller@10480000 {
 			compatible = "samsung,exynos7870-pmu", "samsung,exynos7-pmu", "syscon";
 			reg = <0x10480000 0x10000>;
 			phandle = <0x1a>;

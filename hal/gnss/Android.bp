@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// AIDL IGnss on top of Broadcom's legacy gps.default.so, which talks to gpsd
+// AIDL IGnss on top of Samsung's legacy gps.default.so, which talks to gpsd
 cc_binary {
     name: "android.hardware.gnss-service.gtaxllte",
     relative_install_path: "hw",

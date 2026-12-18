@@ -170,16 +170,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.direct.interface=p2p-dev-wlan0
 
-# GPS: Broadcom BCM4752 on ttySAC0, driven by the proprietary gpsd.
-# gtaxl-gps-rfkill.sh links the power control gpsd uses; the chip starts
-# off until gpsd needs it.
+# Samsung Kepler, using the T585 shared-memory transport.
 PRODUCT_PACKAGES += \
     android.hardware.gnss-service.gtaxllte \
     libwrappergps
 
 PRODUCT_COPY_FILES += \
-    $(DEVICE_PATH)/rootdir/bin/gtaxl-gps-rfkill.sh:$(TARGET_COPY_OUT_VENDOR)/bin/gtaxl-gps-rfkill.sh \
-    $(DEVICE_PATH)/rootdir/etc/gps/gps.xml:$(TARGET_COPY_OUT_VENDOR)/etc/gps.xml \
+    $(DEVICE_PATH)/rootdir/etc/gps/gps.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/gnss/gps.cfg \
     $(DEVICE_PATH)/rootdir/etc/init/gps.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/gps.rc
 
 # DRM: Widevine L3 (proprietary service, see proprietary-files.txt)
