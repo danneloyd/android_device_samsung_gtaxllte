@@ -4,7 +4,7 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/lineage_gtaxlwifi.mk
+    $(LOCAL_DIR)/lineage_gtaxllte.mk
 
 $(foreach build_type, user userdebug eng, \
-    $(eval COMMON_LUNCH_CHOICES += lineage_gtaxlwifi-$(build_type)))
+    $(eval COMMON_LUNCH_CHOICES += lineage_gtaxllte-$(build_type)))

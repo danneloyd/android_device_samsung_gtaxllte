@@ -7,7 +7,7 @@
 
 #include <android/binder_auto_utils.h>
 
-namespace gtaxlwifi::touch {
+namespace gtaxllte::touch {
 
 // Boolean stmfts sysfs attributes backing the vendor.lineage.touch interfaces
 bool exists(const char* path);
@@ -20,4 +20,4 @@ inline constexpr const char* kKeySwapPath =
 inline constexpr const char* kKeyDisablePath =
         "/sys/devices/platform/soc@0/13840000.i2c/i2c-2/2-0049/key_disable";
 
-}  // namespace gtaxlwifi::touch
+}  // namespace gtaxllte::touch

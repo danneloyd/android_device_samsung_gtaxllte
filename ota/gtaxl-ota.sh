@@ -11,6 +11,9 @@
 # from USERDATA. If USERDATA is not formatted yet, a scratch ext4 is used and
 # wiped again by finish, so that Android still formats it.
 
+echo "SM-T585 migration is under development; OTA installation disabled." >&2
+exit 1
+
 LOG=/tmp/gtaxl-ota.log
 BK_MNT=/tmp/gtaxl-bk
 BK_DEV=/dev/block/by-name/USERDATA

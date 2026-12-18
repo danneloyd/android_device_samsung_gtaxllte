@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-DEVICE_PATH := device/samsung/gtaxlwifi
+DEVICE_PATH := device/samsung/gtaxllte
 
 # Inherit from mainline/common
 include device/mainline/common/BoardConfigMainlineCommon.mk
@@ -77,7 +77,7 @@ BOARD_KERNEL_CMDLINE := \
     $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS) \
     $(MAINLINE_COMMON_KERNEL_PARAMS) \
     androidboot.boot_devices=soc@0/13540000.mmc \
-    androidboot.hardware=gtaxlwifi \
+    androidboot.hardware=gtaxllte \
     androidboot.verifiedbootstate=orange \
     console=ttynull \
     drm_kms_helper.fbdev_emulation=0 \
@@ -155,4 +155,6 @@ BOARD_GTAXL_SIZE := 3560964096
 BOARD_GTAXL_PARTITION_LIST := system product system_ext vendor vendor_dlkm system_dlkm
 
 # Proprietary
--include vendor/samsung/gtaxlwifi/BoardConfigVendor.mk
+-include vendor/samsung/gtaxllte/BoardConfigVendor.mk
+
+TARGET_OTA_ASSERT_DEVICE := gtaxllte

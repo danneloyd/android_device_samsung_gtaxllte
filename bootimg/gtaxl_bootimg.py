@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 The LineageOS Project
 # SPDX-License-Identifier: Apache-2.0
 #
-"""Builds the boot images of gtaxlwifi (SM-T580) inside the Android build.
+"""Builds the boot images of gtaxllte (SM-T585) inside the Android build.
 
 The image "kernel" is the loader (external/gtaxl-loader) followed by its payload: a header,
 the LZ4 kernel, the DTB, the ramdisk and the command line. BOOT keeps its

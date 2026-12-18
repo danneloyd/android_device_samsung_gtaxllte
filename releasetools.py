@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The LineageOS Project
 # SPDX-License-Identifier: Apache-2.0
 #
-"""OTA steps for gtaxlwifi: ota/gtaxl-ota.sh checks the partition table and
+"""OTA steps for gtaxllte: ota/gtaxl-ota.sh checks the partition table and
 keeps the addon backup on USERDATA; vbmeta, which the non-A/B package does
 not write, is written at the end.
 """
@@ -20,11 +20,11 @@ def FullOTA_InstallBegin(info):
       '"dmode", 0755, "fmode", 0755);')
   info.script.AppendExtra(
       'run_program("/system/bin/sh", "%s", "check") == 0 || '
-      'abort("E3004: gtaxlwifi: the partition table is not migrated, '
+      'abort("E3004: gtaxllte: the partition table is not migrated, '
       'install the repartition package first");' % OTA_SH)
   info.script.AppendExtra(
       'run_program("/system/bin/sh", "%s", "prepare") == 0 || '
-      'abort("E3004: gtaxlwifi: no room for the addon backup, see '
+      'abort("E3004: gtaxllte: no room for the addon backup, see '
       '/tmp/gtaxl-ota.log");' % OTA_SH)
 
 

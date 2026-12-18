@@ -1,6 +1,6 @@
 # GPS: BCM4752 on ttySAC0
 #   gpsd              Broadcom glgps daemon (blob)
-#   hal_gnss_default  android.hardware.gnss-service.gtaxlwifi
+#   hal_gnss_default  android.hardware.gnss-service.gtaxllte
 #   gtaxl_gps_rfkill  links the rfkill power-on file for gpsd (gps.rc)
 
 type gpsd, domain;

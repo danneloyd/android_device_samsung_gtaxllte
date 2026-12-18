@@ -3,14 +3,14 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-service vendor.health-default /vendor/bin/hw/android.hardware.health-service.gtaxlwifi
+service vendor.health-default /vendor/bin/hw/android.hardware.health-service.gtaxllte
     class hal
     user system
     group system
     capabilities WAKE_ALARM BLOCK_SUSPEND
     file /dev/kmsg w
 
-service vendor.charger /vendor/bin/hw/android.hardware.health-service.gtaxlwifi --charger
+service vendor.charger /vendor/bin/hw/android.hardware.health-service.gtaxllte --charger
     class charger
     seclabel u:r:charger_vendor:s0
     user system

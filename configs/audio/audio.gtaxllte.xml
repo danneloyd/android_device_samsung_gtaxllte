@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <audiohal>
-    <mixer name="gtaxlwifi">
+    <mixer name="gtaxllte">
         <init>
             <ctl name="DAC1 Playback Volume" val="175"/>
             <ctl name="DAC1 Playback Switch" val="1"/>

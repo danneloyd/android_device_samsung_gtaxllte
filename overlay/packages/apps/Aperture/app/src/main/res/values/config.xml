@@ -4,7 +4,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <!-- CameraX imposes 16:9 on the SM-T580 for the crop of Samsung's HAL. -->
+    <!-- CameraX imposes 16:9 on the SM-T585 for the crop of Samsung's HAL. -->
     <string-array name="config_disabledCameraXQuirks">
         <item>androidx.camera.camera2.compat.quirk.ExtraCroppingQuirk</item>
     </string-array>

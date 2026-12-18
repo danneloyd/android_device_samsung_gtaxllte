@@ -12,11 +12,11 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
 # Inherit from device
-$(call inherit-product, device/samsung/gtaxlwifi/device.mk)
+$(call inherit-product, device/samsung/gtaxllte/device.mk)
 
-PRODUCT_NAME := lineage_gtaxlwifi
-PRODUCT_DEVICE := gtaxlwifi
+PRODUCT_NAME := lineage_gtaxllte
+PRODUCT_DEVICE := gtaxllte
 PRODUCT_BRAND := samsung
 PRODUCT_MANUFACTURER := Samsung
 # The model code, as on stock: Google's device catalogue is keyed on it
-PRODUCT_MODEL := SM-T580
+PRODUCT_MODEL := SM-T585

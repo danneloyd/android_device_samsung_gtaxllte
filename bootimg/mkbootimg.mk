@@ -23,13 +23,13 @@ GTAXL_CMDLINE := $(GTAXL_DT_DIR)/cmdline.txt
 GTAXL_RECOVERY_CMDLINE_FILE := $(GTAXL_DT_DIR)/recovery-cmdline.txt
 GTAXL_DTC := $(HOST_OUT_EXECUTABLES)/dtc
 # KERNEL_OUT is not defined yet at this point
-GTAXL_DTB := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/arch/arm64/boot/dts/exynos/exynos7870-gtaxlwifi-decon.dtb
+GTAXL_DTB := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/arch/arm64/boot/dts/exynos/exynos7870-gtaxllte-decon.dtb
 GTAXL_LZ4 := $(HOST_OUT_EXECUTABLES)/lz4
 # The kernel build writes the DTB along with the Image: declare it, so that
 # a device tree change alone rebuilds the images
 GTAXL_KERNEL_IMAGE := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/arch/arm64/boot/$(BOARD_KERNEL_IMAGE_NAME)
 $(GTAXL_DTB): $(GTAXL_KERNEL_IMAGE)
-	@true
+	@test -s $@ || { echo "Missing SM-T585 mainline DTB: $@" >&2; exit 1; }
 # INSTALLED_RAMDISK_TARGET is defined after this file is included and would
 # expand to nothing as a prerequisite.
 GTAXL_RAMDISK := $(PRODUCT_OUT)/ramdisk.img
@@ -48,7 +48,7 @@ $(GTAXL_CMDLINE) $(GTAXL_RECOVERY_CMDLINE_FILE):
 	$(hide) echo '$(PRIVATE_CMDLINE)' > $@
 
 $(GTAXL_LOADER): $(GTAXL_LOADER_SRCS)
-	$(call pretty,"Target gtaxlwifi loader: $@")
+	$(call pretty,"Target gtaxllte loader: $@")
 	$(hide) CLANG_DIR=$(TARGET_KERNEL_CLANG_PATH) $(GTAXL_LOADER_DIR)/build.sh $@ $(BUILD_TOP)
 
 # boot: vbmeta includes the descriptor of the AVB footer, unsigned; S-BOOT

@@ -5,10 +5,10 @@
 
 // AIDL IGnss on top of Broadcom's legacy gps.default.so, which talks to gpsd
 cc_binary {
-    name: "android.hardware.gnss-service.gtaxlwifi",
+    name: "android.hardware.gnss-service.gtaxllte",
     relative_install_path: "hw",
-    init_rc: ["android.hardware.gnss-service.gtaxlwifi.rc"],
-    vintf_fragments: ["android.hardware.gnss-service.gtaxlwifi.xml"],
+    init_rc: ["android.hardware.gnss-service.gtaxllte.rc"],
+    vintf_fragments: ["android.hardware.gnss-service.gtaxllte.xml"],
     vendor: true,
 
     srcs: [

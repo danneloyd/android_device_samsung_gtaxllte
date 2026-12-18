@@ -10,7 +10,7 @@
 #include <android-base/parseint.h>
 #include <android-base/strings.h>
 
-namespace gtaxlwifi::touch {
+namespace gtaxllte::touch {
 
 bool exists(const char* path) {
     std::string unused;
@@ -45,4 +45,4 @@ bool exists(const char* path) {
     return ::ndk::ScopedAStatus::ok();
 }
 
-}  // namespace gtaxlwifi::touch
+}  // namespace gtaxllte::touch

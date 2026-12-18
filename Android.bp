@@ -20,8 +20,8 @@ prebuilt_etc {
 }
 
 prebuilt_etc {
-    name: "gtaxlwifi-camera-features.xml",
-    src: "configs/camera/gtaxlwifi-camera-features.xml",
+    name: "gtaxllte-camera-features.xml",
+    src: "configs/camera/gtaxllte-camera-features.xml",
     relative_install_path: "permissions",
     vendor: true,
 }

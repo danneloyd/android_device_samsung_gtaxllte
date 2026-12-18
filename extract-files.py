@@ -34,7 +34,7 @@ def ath10k_firmware_container(ctx, file, file_path, *args, **kwargs):
 
     features = (1 << 7) | (1 << 12)  # IGNORE_OTP_RESULT, MFP_SUPPORT
     ies = [
-        (0, b'SM-T580-T580XXS5CTK1-qwlan30'),  # FW_VERSION
+        (0, b'SM-T585-T580XXS5CTK1-qwlan30'),  # FW_VERSION
         (1, struct.pack('<I', 0)),  # TIMESTAMP
         (2, features.to_bytes(2, 'little')),  # FEATURES
         (3, image),  # FW_IMAGE
@@ -69,7 +69,7 @@ blob_fixups: blob_fixups_user_type = {
 }  # fmt: skip
 
 module = ExtractUtilsModule(
-    'gtaxlwifi',
+    'gtaxllte',
     'samsung',
     blob_fixups=blob_fixups,
 )

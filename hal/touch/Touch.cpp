@@ -9,10 +9,10 @@
 
 namespace aidl::vendor::lineage::touch {
 
-using ::gtaxlwifi::touch::kKeyDisablePath;
-using ::gtaxlwifi::touch::kKeySwapPath;
-using ::gtaxlwifi::touch::readFlag;
-using ::gtaxlwifi::touch::writeFlag;
+using ::gtaxllte::touch::kKeyDisablePath;
+using ::gtaxllte::touch::kKeySwapPath;
+using ::gtaxllte::touch::readFlag;
+using ::gtaxllte::touch::writeFlag;
 
 ::ndk::ScopedAStatus KeySwapper::getEnabled(bool* _aidl_return) {
     return readFlag(kKeySwapPath, _aidl_return);

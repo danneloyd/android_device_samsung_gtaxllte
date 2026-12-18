@@ -4,10 +4,10 @@
 //
 
 cc_binary {
-    name: "vendor.lineage.touch-service.gtaxlwifi",
+    name: "vendor.lineage.touch-service.gtaxllte",
     relative_install_path: "hw",
-    init_rc: ["vendor.lineage.touch-service.gtaxlwifi.rc"],
-    vintf_fragments: ["vendor.lineage.touch-service.gtaxlwifi.xml"],
+    init_rc: ["vendor.lineage.touch-service.gtaxllte.rc"],
+    vintf_fragments: ["vendor.lineage.touch-service.gtaxllte.xml"],
     vendor: true,
 
     srcs: [

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-DEVICE_PATH := device/samsung/gtaxlwifi
+DEVICE_PATH := device/samsung/gtaxllte
 
 # Options of device/mainline/common
 TARGET_AUDIO_HAL := tinyhal
@@ -62,7 +62,7 @@ PRODUCT_PACKAGES += \
 # Camera
 PRODUCT_PACKAGES += \
     android.hardware.camera.flash-autofocus.prebuilt.xml \
-    gtaxlwifi-camera-features.xml
+    gtaxllte-camera-features.xml
 
 # Media: the example v4l2_codec2 configuration declares 4K and secure codecs
 # the 7870 MFC does not have. media_codecs_c2.xml is installed by the
@@ -113,14 +113,14 @@ PRODUCT_PACKAGES += \
     libcamera_ipa_simple_sr259.yaml
 
 # Proprietary
-$(call inherit-product, vendor/samsung/gtaxlwifi/gtaxlwifi-vendor.mk)
+$(call inherit-product, vendor/samsung/gtaxllte/gtaxllte-vendor.mk)
 
 # Characteristics
 PRODUCT_CHARACTERISTICS := tablet
 
 # Audio: TinyHAL opens /vendor/etc/audio.<ro.product.vendor.device>.xml
 PRODUCT_COPY_FILES += \
-    $(DEVICE_PATH)/configs/audio/audio.gtaxlwifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio.gtaxlwifi.xml \
+    $(DEVICE_PATH)/configs/audio/audio.gtaxllte.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio.gtaxllte.xml \
     $(DEVICE_PATH)/configs/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml
 
 # Doze: no AOD
@@ -133,7 +133,7 @@ PRODUCT_PACKAGES += \
 
 # ueventd: imported by ueventd.mainline.rc
 PRODUCT_COPY_FILES += \
-    $(DEVICE_PATH)/configs/init/ueventd.gtaxlwifi.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.gtaxlwifi.rc
+    $(DEVICE_PATH)/configs/init/ueventd.gtaxllte.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.gtaxllte.rc
 
 # Recovery: a larger /tmp for the addon backup, and an in-RAM misc (the
 # factory partition table has none)
@@ -144,7 +144,7 @@ PRODUCT_COPY_FILES += \
 # Health: filters spurious cable unplugs in charging mode
 PRODUCT_PACKAGES += \
     android.hardware.health-service.example_recovery \
-    android.hardware.health-service.gtaxlwifi \
+    android.hardware.health-service.gtaxllte \
     charger_res_images_vendor
 
 # Charging mode: with RGB565 minui's gr_clear() overruns the mapping
@@ -158,7 +158,7 @@ PRODUCT_COPY_FILES += \
 
 # Touch: key swapping and disabling for the capacitive keys
 PRODUCT_PACKAGES += \
-    vendor.lineage.touch-service.gtaxlwifi
+    vendor.lineage.touch-service.gtaxllte
 
 # Wi-Fi
 PRODUCT_PACKAGES += \
@@ -173,7 +173,7 @@ PRODUCT_VENDOR_PROPERTIES += \
 # gtaxl-gps-rfkill.sh links the power control gpsd uses; the chip starts
 # off until gpsd needs it.
 PRODUCT_PACKAGES += \
-    android.hardware.gnss-service.gtaxlwifi \
+    android.hardware.gnss-service.gtaxllte \
     libwrappergps
 
 PRODUCT_COPY_FILES += \
@@ -245,16 +245,16 @@ PRODUCT_BUILD_RAMDISK_IMAGE := true
 
 # Fstab
 PRODUCT_COPY_FILES += \
-    $(DEVICE_PATH)/configs/fstab/fstab.gtaxlwifi:$(TARGET_COPY_OUT_RAMDISK)/fstab.gtaxlwifi \
-    $(DEVICE_PATH)/configs/fstab/fstab.gtaxlwifi:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.gtaxlwifi
+    $(DEVICE_PATH)/configs/fstab/fstab.gtaxllte:$(TARGET_COPY_OUT_RAMDISK)/fstab.gtaxllte \
+    $(DEVICE_PATH)/configs/fstab/fstab.gtaxllte:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.gtaxllte
 
 # Init
 PRODUCT_COPY_FILES += \
-    $(DEVICE_PATH)/configs/init/init.gtaxlwifi.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.gtaxlwifi.rc
+    $(DEVICE_PATH)/configs/init/init.gtaxllte.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.gtaxllte.rc
 PRODUCT_PACKAGES += \
     vndservicemanager \
     zram.rc
-# Keep the build's model (SM-T580) instead of the device tree's
+# Keep the build's model (SM-T585) instead of the device tree's
 $(call soong_config_set,mainline_common_libinit,set_properties_from,none)
 
 # Kernel

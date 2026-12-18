@@ -22,7 +22,7 @@ namespace {
  */
 template <typename T>
 std::shared_ptr<T> registerService(const char* node) {
-    if (!::gtaxlwifi::touch::exists(node)) {
+    if (!::gtaxllte::touch::exists(node)) {
         LOG(ERROR) << node << " is missing: " << T::descriptor
                    << " will answer, but every call will fail";
     }
@@ -44,8 +44,8 @@ std::shared_ptr<T> registerService(const char* node) {
 int main() {
     ABinderProcess_setThreadPoolMaxThreadCount(1);
 
-    auto swapper = registerService<KeySwapper>(::gtaxlwifi::touch::kKeySwapPath);
-    auto disabler = registerService<KeyDisabler>(::gtaxlwifi::touch::kKeyDisablePath);
+    auto swapper = registerService<KeySwapper>(::gtaxllte::touch::kKeySwapPath);
+    auto disabler = registerService<KeyDisabler>(::gtaxllte::touch::kKeyDisablePath);
 
     ABinderProcess_joinThreadPool();
 
