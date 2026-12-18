@@ -13,7 +13,9 @@ if ! grep -q 'exynos7870-gtaxllte-decon.dtb' "$dt/Makefile"; then
 fi
 grep -q 'exynos7870-gtaxllte-decon.dtb' "$dt/Makefile"
 core="$kernel/drivers/mfd/sm5703.c"
-if ! grep -q '"sm5703-ldo2"' "$core"; then
-    sed -i '/^static const struct mfd_cell sm5703_cells\[\] = {/a\	MFD_CELL_OF("sm5703-ldo2", NULL, NULL, 0, 0, "siliconmitus,sm5703-ldo2"),' "$core"
-fi
-grep -q 'MFD_CELL_OF("sm5703-ldo2"' "$core"
+# Android labels charger.1.auto and flash.2.auto. Keep both original IDs.
+# Also handle a worktree previously staged with LDO2 before the charger.
+grep -q '^[[:space:]]*"siliconmitus,sm5703-flash"),$' "$core"
+sed -i -e '/MFD_CELL_OF("sm5703-ldo2"/d' \
+       -e '/^[[:space:]]*"siliconmitus,sm5703-flash"),$/a\	MFD_CELL_OF("sm5703-ldo2", NULL, NULL, 0, 0, "siliconmitus,sm5703-ldo2"),' "$core"
+test "$(grep -c 'MFD_CELL_OF("sm5703-ldo2"' "$core")" = 1
