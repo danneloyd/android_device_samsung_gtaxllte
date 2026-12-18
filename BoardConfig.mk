@@ -41,8 +41,8 @@ BOOT_KERNEL_MODULES := cfg80211.ko
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := cfg80211.ko
 # The recovery does not mount vendor_dlkm: without the fuel gauge and the
 # charger it finds no battery, and waits 5 s for one with a black screen.
-RECOVERY_KERNEL_MODULES := sm5703_fuelgauge.ko sm5703-charger.ko
-BOARD_RECOVERY_KERNEL_MODULES_LOAD := sm5703_fuelgauge.ko sm5703-charger.ko
+RECOVERY_KERNEL_MODULES := sm5703_fuelgauge.ko sm5703-charger.ko stmfts.ko
+BOARD_RECOVERY_KERNEL_MODULES_LOAD := sm5703_fuelgauge.ko sm5703-charger.ko stmfts.ko
 TARGET_AUTO_COLLECT_KERNEL_MODULE_DEPS := true
 
 # Platform
