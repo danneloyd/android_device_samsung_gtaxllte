@@ -1,0 +1,29 @@
+service ril-daemon /vendor/bin/hw/rild -l /vendor/lib64/libsec-ril.so
+    class main
+    disabled
+    restart_period 10
+    user radio
+    group radio cache inet misc audio sdcard_r sdcard_rw log vpn system readproc wakelock
+    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW
+    socket sap_uim_socket1 stream 660 bluetooth bluetooth
+
+service cpboot-daemon /vendor/bin/cbd -d -tss310 -bm -mm -P platform/soc@0/13540000.mmc/by-name/RADIO -n /mnt/vendor/efs
+    class main
+    disabled
+    oneshot
+    user radio
+    group radio cache inet misc log
+
+on post-fs-data
+    mkdir /mnt/vendor 0755 root root
+    mkdir /mnt/vendor/efs 0755 root root
+    mount ext4 /dev/block/by-name/EFS /mnt/vendor/efs ro nosuid nodev noexec wait noload
+    mkdir /data/vendor/secradio 0770 radio radio
+    restorecon_recursive /data/vendor/secradio
+
+# Start the CP only once per boot, after Samsung RIL has validated NV.
+on boot
+    start ril-daemon
+
+on property:vendor.cbd.rfs_check_done=1
+    start cpboot-daemon

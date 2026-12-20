@@ -3,3 +3,7 @@ vendor.hwc.drm.scale_with_gpu    u:object_r:vendor_hwc_drm_prop:s0 exact int
 
 # Codec2
 ro.vendor.v4l2_codec2.    u:object_r:vendor_v4l2_codec2_prop:s0
+
+# Samsung radio
+vendor.cbd.rfs_check_done u:object_r:vendor_gtaxl_nv_ready_prop:s0 exact string
+vendor.cbd. u:object_r:vendor_gtaxl_cbd_prop:s0 prefix string

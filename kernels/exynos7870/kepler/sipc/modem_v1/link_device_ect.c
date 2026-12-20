@@ -12,143 +12,157 @@
  *
  */
 
-#if defined(CONFIG_ECT)
-#include <soc/samsung/ect_parser.h>
-#endif
-
-#include "modem_prj.h"
+#include <linux/io.h>
+#include <linux/of_reserved_mem.h>
+#include <linux/slab.h>
+#include <linux/unaligned.h>
 #include "link_device_ect.h"
 
-#if defined(CONFIG_ECT)
-static unsigned long found_table_mask;
-
-static struct {
-	char *table_name;
-	char *tag;
-} cp_dvfs_search_table[MAX_TABLE_COUNT] = {
-	/* [index]  = {	table_name,	tag,	}, */
-	[CL0_TABLE] = { "dvfs_cpucl0",	"CL0", },
-	[CL1_TABLE] = { "dvfs_cpucl1",	"CL1", },
-	[MIF_TABLE] = { "dvfs_mif",	"MIF", },
-	[INT_TABLE] = { "dvfs_int",	"INT", },
+/* S-BOOT PARA/DVFS layout, Samsung ect_parser.c. Offsets are relative
+ * to the beginning of each directory. Never follow firmware pointers. */
+struct cursor {
+	const u8 *ptr;
+	size_t left;
 };
 
-
-inline int get_total_table_count(struct ect_table_data *table_data)
+static bool take32(struct cursor *c, u32 *out)
 {
-	return hweight_long(found_table_mask);
+	if (c->left < 4)
+		return false;
+	*out = get_unaligned_le32(c->ptr);
+	c->ptr += 4;
+	c->left -= 4;
+	return true;
 }
 
-static inline void mark_table_found(int i)
+static const char *name_field(struct cursor *c)
 {
-	set_bit(i, &found_table_mask);
-}
+	const char *p;
+	u32 n;
 
-struct freq_table *get_ordered_table(struct ect_table_data *table_data,
-		int n)
-{
-	int index;
-
-	if ((n + 1) > get_total_table_count(table_data))
+	if (!take32(c, &n) || n > 255 || ALIGN(n + 1, 4) > c->left)
 		return NULL;
-
-	for_each_set_bit(index, &found_table_mask, MAX_TABLE_COUNT) {
-		if (n == 0)
-			break;
-		n--;
-	}
-
-	return &table_data->ect_table[index];
+	p = (const char *)c->ptr;
+	if (strnlen(p, n + 1) != n)
+		return NULL;
+	c->ptr += ALIGN(n + 1, 4);
+	c->left -= ALIGN(n + 1, 4);
+	return p;
 }
 
-int exynos_devfreq_parse_ect(struct ect_table_data *table_data)
+static bool lookup(struct cursor root, unsigned int header,
+		   const char *key, struct cursor *out)
 {
-	struct freq_table *ect_table;
-	struct ect_dvfs_header *header;
-	struct ect_dvfs_domain *domain;
-	unsigned long missing_table;
-	int i, j, counter;
-	int ret = 0;
+	struct cursor c = root;
+	u32 count, off, start = 0, end = root.left, i;
+	const char *name;
 
-	header = (struct ect_dvfs_header *)ect_get_block(BLOCK_DVFS);
-	if (header == NULL)
+	if (header > c.left)
+		return false;
+	c.ptr += header;
+	c.left -= header;
+	if (!take32(&c, &count) || !count || count > 128)
+		return false;
+	for (i = 0; i < count; ++i) {
+		name = name_field(&c);
+		if (!name || !take32(&c, &off) || off >= root.left || (off & 3))
+			return false;
+		if (!strcmp(name, key)) {
+			if (start)
+				return false;
+			start = off;
+		}
+	}
+	if (!start || start < root.left - c.left)
+		return false;
+	c.ptr = root.ptr + header + 4;
+	c.left = root.left - header - 4;
+	for (i = 0; i < count; ++i) {
+		if (!name_field(&c) || !take32(&c, &off))
+			return false;
+		if (off > start && off < end)
+			end = off;
+	}
+	out->ptr = root.ptr + start;
+	out->left = end - start;
+	return true;
+}
+
+static int parse_tables(const u8 *buf, size_t cap, struct ect_table_data *out)
+{
+	static const char *const names[] = {
+		"dvfs_cpucl0", "dvfs_cpucl1", "dvfs_mif", "dvfs_int"
+	};
+	static const char tags[][4] = { "CL0", "CL1", "MIF", "INT" };
+	struct cursor root, dvfs, c;
+	u32 version, clocks, levels, freq, ignored, i, j;
+
+	if (cap < 16 || memcmp(buf, "PARA", 4))
+		return -EINVAL;
+	root.ptr = buf;
+	root.left = get_unaligned_le32(buf + 8);
+	if (root.left > cap || !lookup(root, 12, "DVFS", &dvfs) || dvfs.left < 12)
+		return -EINVAL;
+	version = get_unaligned_le32(dvfs.ptr);
+	if (version != 1 && version != 2)
+		return -EINVAL;
+	for (i = 0; i < MAX_TABLE_COUNT; ++i) {
+		struct freq_table *t = &out->ect_table[i];
+
+		if (!lookup(dvfs, 8, names[i], &c))
+			return -EINVAL;
+		for (j = 0; j < (version == 2 ? 4 : 2); j++)
+			if (!take32(&c, &ignored))
+				return -EINVAL;
+		if (!take32(&c, &clocks) || clocks > 1024 ||
+		    !take32(&c, &levels) || !levels || levels > FREQ_MAX_LV)
+			return -EINVAL;
+		for (j = 0; j < clocks; j++)
+			if (!name_field(&c))
+				return -EINVAL;
+		for (j = levels; j; j--) {
+			if (!take32(&c, &freq) || !take32(&c, &ignored) ||
+			    !freq || freq > 4000000 ||
+			    (j < levels && freq >= t->freq[j]))
+				return -EINVAL;
+			t->freq[j - 1] = freq;
+		}
+		t->num_of_table = levels;
+		memcpy(t->tag, tags[i], 4);
+	}
+	memcpy(out->parser_version, "CT0", 4);
+	return 0;
+}
+
+int exynos_devfreq_parse_ect(struct ect_table_data *table)
+{
+	struct device_node *np;
+	struct reserved_mem *r;
+	void __iomem *io;
+	u8 *buf;
+	int ret;
+
+	np = of_find_node_by_path("/reserved-memory/ect@90000000");
+	if (!np)
 		return -ENODEV;
-
-	strlcpy(table_data->parser_version, "CT0",
-			sizeof(table_data->parser_version));
-
-	for (i = 0; i < MAX_TABLE_COUNT; i++) {
-		domain = ect_dvfs_get_domain(header,
-				cp_dvfs_search_table[i].table_name);
-		if (!domain)
-			continue;
-
-		mark_table_found(i);
-		ect_table = &table_data->ect_table[i];
-		strlcpy(ect_table->tag, cp_dvfs_search_table[i].tag,
-				sizeof(ect_table->tag));
-
-		mif_info("parsing %.4s table...\n", ect_table->tag);
-
-		BUG_ON(domain->num_of_level > sizeof(ect_table->freq));
-
-		ect_table->num_of_table = domain->num_of_level;
-		for (j = domain->num_of_level - 1; j >= 0; j--) {
-			counter = (domain->num_of_level - 1) - j;
-			ect_table->freq[j] = domain->list_level[counter].level;
-			mif_info("%.4s_LEV[%d] : %u\n", ect_table->tag, j + 1,
-					ect_table->freq[j]);
-		}
+	r = of_reserved_mem_lookup(np);
+	ret = of_property_read_bool(np, "no-map");
+	of_node_put(np);
+	if (!ret || !r || r->base != 0x90000000 || r->size != 0x14000)
+		return -EINVAL;
+	buf = kvmalloc(r->size, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+	io = ioremap_wc(r->base, r->size);
+	if (!io) {
+		kvfree(buf);
+		return -ENOMEM;
 	}
-
-	for_each_clear_bit(missing_table, &found_table_mask,
-			MAX_TABLE_COUNT) {
-		switch (missing_table) {
-		case CL0_TABLE:
-		case CL1_TABLE:
-			if (!test_bit(CL0_TABLE, &found_table_mask) &&
-			    !test_bit(CL1_TABLE, &found_table_mask)) {
-				mif_err("Missing CPU ECT data\n");
-				ret = -EINVAL;
-			}
-			break;
-		case MIF_TABLE:
-			mif_err("Missing MIF ECT data\n");
-			ret = -EINVAL;
-			break;
-		case INT_TABLE:
-			mif_err("Missing INT ECT data\n");
-			ret = -EINVAL;
-			break;
-		default:
-			mif_err("Table %lu is missing\n", missing_table);
-		}
-	}
-
+	memcpy_fromio(buf, io, r->size);
+	iounmap(io);
+	ret = parse_tables(buf, r->size, table);
+	kvfree(buf);
+	if (ret)
+		memset(table, 0, sizeof(*table));
 	return ret;
 }
-#else /* !CONFIG_ECT */
-int get_total_table_count(struct ect_table_data *table_data)
-{
-	return 0;
-}
-
-struct freq_table *get_ordered_table(struct ect_table_data *table_data, int n)
-{
-	return NULL;
-}
-
-int exynos_devfreq_parse_ect(struct ect_table_data *table_data)
-{
-	struct freq_table *ect_table = table_data->ect_table;
-	mif_err("ECT is not defined\n");
-
-
-	ect_table[CL0_TABLE].num_of_table = 0;
-	ect_table[CL1_TABLE].num_of_table = 0;
-	ect_table[MIF_TABLE].num_of_table = 0;
-	ect_table[INT_TABLE].num_of_table = 0;
-
-	return 0;
-}
-#endif /* CONFIG_ECT */

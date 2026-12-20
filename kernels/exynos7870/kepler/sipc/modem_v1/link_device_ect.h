@@ -38,8 +38,6 @@ struct ect_table_data {
 	struct freq_table ect_table[MAX_TABLE_COUNT];
 };
 
-int get_total_table_count(struct ect_table_data *table_data);
-struct freq_table *get_ordered_table(struct ect_table_data *table_data, int n);
 int exynos_devfreq_parse_ect(struct ect_table_data *table_data);
 
 #endif /* __LINK_DEVICE_ECT_H__ */

@@ -262,7 +262,7 @@ static inline void set_rxq_tail(struct shmem_link_device *shmd, u32 out)
  */
 static inline u16 read_int2gnss(struct shmem_link_device *shmd)
 {
-	return mbox_get_value(MCU_GNSS, shmd->int_ap2gnss_ipc_msg);
+	return mbox_get_value(MCU_GNSS, shmd->reg_tx_ipc_msg);
 }
 
 /**

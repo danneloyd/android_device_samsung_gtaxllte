@@ -38,3 +38,6 @@ parallel_ueventd_main_loop enabled
 /dev/umts_rfs0 0660 radio radio
 /dev/umts_boot0 0660 radio radio
 /dev/multipdp 0660 radio radio
+
+# Samsung CBD runs as radio to read owner-only NV files.
+/dev/block/platform/soc@0/13540000.mmc/by-name/RADIO 0640 root radio

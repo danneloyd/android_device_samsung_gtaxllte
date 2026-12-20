@@ -318,9 +318,7 @@ struct mem_link_device {
 	unsigned int irq_perf_req_mif;
 	unsigned int irq_perf_req_int;
 	struct work_struct pm_qos_work;
-	struct work_struct pm_qos_work_cpu;
-	struct work_struct pm_qos_work_mif;
-	struct work_struct pm_qos_work_int;
+	unsigned long perf_pending;
 
 	struct ect_table_data ect_table_data;
 

@@ -28,3 +28,9 @@
 # DRM: Widevine L3
 /data/vendor/mediadrm(/.*)?   u:object_r:mediadrm_vendor_data_file:s0
 /vendor/bin/hw/android\.hardware\.drm-service\.widevine-v17   u:object_r:hal_drm_widevine_exec:s0
+
+# Samsung radio
+/(vendor|system/vendor)/bin/cbd    u:object_r:gtaxl_cbd_exec:s0
+/dev/umts_(ipc[01]|rfs0|boot0)    u:object_r:radio_device:s0
+/dev/block/platform/soc@0/13540000\.mmc/by-name/RADIO    u:object_r:gtaxl_radio_block_device:s0
+/data/vendor/secradio(/.*)?    u:object_r:vendor_gtaxl_secradio_data_file:s0

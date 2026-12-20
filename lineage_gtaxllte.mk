@@ -41,4 +41,4 @@ PRODUCT_MANUFACTURER := Samsung
 PRODUCT_MODEL := SM-T585
 
 PRODUCT_SYSTEM_PROPERTIES += \
-    lineage.updater.uri=https://raw.githubusercontent.com/danneloyd/gtaxllte-lineageos/lineage-24.0/ota/gtaxllte.json
+    lineage.updater.uri=https://raw.githubusercontent.com/danneloyd/gtaxllte-lineageos/lineage-24.0/ota/585.json

@@ -181,6 +181,8 @@ static void mbox_kepler_rsp_fault_info(void *arg)
 
 static int kepler_hold_reset(struct gnss_ctl *gc)
 {
+	int ret;
+
 	gif_err("%s\n", __func__);
 
 	if (gc->gnss_state == STATE_OFFLINE) {
@@ -188,8 +190,10 @@ static int kepler_hold_reset(struct gnss_ctl *gc)
 		return 0;
 	}
 
+	ret = gc->pmu_ops.hold_reset(gc);
+	if (ret)
+		return ret;
 	gc->iod->gnss_state_changed(gc->iod, STATE_HOLD_RESET);
-	gc->pmu_ops.hold_reset(gc);
 	mbox_sw_reset(MCU_GNSS);
 
 	return 0;
@@ -197,20 +201,28 @@ static int kepler_hold_reset(struct gnss_ctl *gc)
 
 static int kepler_release_reset(struct gnss_ctl *gc)
 {
+	int ret;
+
 	gif_err("%s\n", __func__);
 
+	ret = gc->pmu_ops.release_reset(gc);
+	if (ret)
+		return ret;
 	gc->iod->gnss_state_changed(gc->iod, STATE_ONLINE);
-	gc->pmu_ops.release_reset(gc);
 
 	return 0;
 }
 
 static int kepler_power_on(struct gnss_ctl *gc)
 {
+	int ret;
+
 	gif_err("%s\n", __func__);
 
+	ret = gc->pmu_ops.power_on(gc, GNSS_POWER_ON);
+	if (ret)
+		return ret;
 	gc->iod->gnss_state_changed(gc->iod, STATE_ONLINE);
-	gc->pmu_ops.power_on(gc, GNSS_POWER_ON);
 
 	return 0;
 }
@@ -221,7 +233,7 @@ static int kepler_req_fault_info(struct gnss_ctl *gc, u32 *fault_info_regs)
 	struct gnss_mbox *mbx = gc->gnss_data->mbx;
 	unsigned long timeout = msecs_to_jiffies(1000);
 
-
+	reinit_completion(&gc->fault_cmpl);
 	mbox_set_interrupt(MCU_GNSS, mbx->int_ap2gnss_req_fault_info);
 
 	ret = wait_for_completion_timeout(&gc->fault_cmpl,

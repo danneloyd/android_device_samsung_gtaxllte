@@ -100,4 +100,12 @@
         <enable path="on"/>
         <disable path="off"/>
     </stream>
+    <stream name="voice-out" type="pcm" dir="out" card="0" device="0" rate="48000">
+        <enable path="on"/>
+        <disable path="off"/>
+    </stream>
+    <stream name="voice-in" type="pcm" dir="in" card="0" device="0" rate="48000">
+        <enable path="on"/>
+        <disable path="off"/>
+    </stream>
 </audiohal>

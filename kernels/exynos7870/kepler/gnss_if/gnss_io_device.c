@@ -24,6 +24,7 @@
 #include <linux/etherdevice.h>
 #include <linux/device.h>
 #include <linux/module.h>
+#include <linux/delay.h>
 #include <linux/skbuff.h>
 
 #include "gnss_prj.h"
@@ -378,29 +379,38 @@ bcmd_exit:
 static int gnss_load_firmware(struct io_device *iod,
 		struct kepler_firmware_args firmware_arg)
 {
+	u32 offset = firmware_arg.offset;
+	u32 size = firmware_arg.firmware_size;
+	u8 __iomem *dst = iod->ld->mdm_data->gnss_base;
+	u8 *buf;
+	u32 pos, chunk;
 	int err = 0;
-	gif_debug("Load Firmware - fw size : %d, fw_offset : %d\n",
-			firmware_arg.firmware_size, firmware_arg.offset);
 
-	if (firmware_arg.offset > SZ_2M ||
-	    firmware_arg.firmware_size > SZ_2M - firmware_arg.offset) {
-		gif_err("Unacceptable arguments!\n");
-		err = -EFAULT;
-		goto load_firmware_exit;
+	if (offset > SZ_2M || size > SZ_2M - offset)
+		return -EINVAL;
+	if (!size)
+		return 0;
+
+	buf = kmalloc(2 * SZ_4K, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+	for (pos = 0; pos < size; pos += chunk) {
+		chunk = min_t(u32, SZ_4K, size - pos);
+		if (copy_from_user(buf, (char __user *)firmware_arg.firmware_bin + pos, chunk)) {
+			err = -EFAULT;
+			break;
+		}
+		memcpy_toio(dst + offset + pos, buf, chunk);
+		wmb();
+		memcpy_fromio(buf + SZ_4K, dst + offset + pos, chunk);
+		if (memcmp(buf, buf + SZ_4K, chunk)) {
+			err = -EIO;
+			break;
+		}
 	}
-
-	gif_debug("base addr = 0x%p\n", iod->ld->mdm_data->gnss_base);
-	err = copy_from_user(
-					(void *)iod->ld->mdm_data->gnss_base + firmware_arg.offset,
-					(void __user *)firmware_arg.firmware_bin,
-					firmware_arg.firmware_size);
-	if (err) {
-		gif_err("copy_from_user fail(to get fw binary)\n");
-		err = -EFAULT;
-		goto load_firmware_exit;
-	}
-
-load_firmware_exit:
+	kfree(buf);
+	pr_info_ratelimited("Kepler load offset=%x size=%x verified=%x result=%d\n",
+			    offset, size, pos, err);
 	return err;
 }
 
@@ -499,8 +509,13 @@ static long misc_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	switch (cmd) {
 	case GNSS_IOCTL_RESET:
 		if (gc->ops.gnss_hold_reset) {
+			/* Avoid a tight firmware restart loop after Kepler faults. */
+			if (READ_ONCE(gc->gnss_state) == STATE_FAULT)
+				msleep(2000);
 			gif_err("%s: GNSS_IOCTL_RESET\n", iod->name);
-			gc->ops.gnss_hold_reset(gc);
+			err = gc->ops.gnss_hold_reset(gc);
+			if (err)
+				return err;
 			skb_queue_purge(&iod->sk_rx_q);
 			return 0;
 		}
@@ -513,7 +528,7 @@ static long misc_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 			err = gc->ops.gnss_req_fault_info(gc, fault_info_regs);
 			if (err) {
 				gif_err("Can't get fault info from Kepler\n");
-				return -EFAULT;
+				return err;
 			}
 
 			err = copy_to_user((void __user *)arg,
@@ -522,9 +537,9 @@ static long misc_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 				gif_err("copy_to_user fail(to copy fault info)\n");
 				return -EFAULT;
 			}
+			return 0;
 		}
-		gif_err("%s: !gc->ops.req_fault_info\n", iod->name);
-		return 0;
+		return -EOPNOTSUPP;
 
 	case GNSS_IOCTL_REQ_BCMD:
 		if (ld->req_bcmd) {
@@ -686,7 +701,7 @@ static ssize_t misc_write(struct file *filp, const char __user *data,
 
 	/* Apply padding */
 	if (tailroom)
-		skb_put(skb, tailroom);
+		skb_put_zero(skb, tailroom);
 
 	/* send data with sk_buff, link device will put sk_buff
 	 * into the specific sk_buff_q and run work-q to send data
@@ -771,6 +786,7 @@ static void exynos_build_header(struct io_device *iod, struct link_device *ld,
 	u16 *size = (u16 *)(buff + EXYNOS_LEN_OFFSET);
 	struct exynos_seq_num *seq_num = &(iod->seq_num);
 
+	memset(buff, 0, EXYNOS_HEADER_SIZE);
 	*exynos_header = EXYNOS_START_MASK;
 	*frame_seq = ++seq_num->frame_cnt;
 	*frag_cfg = cfg;

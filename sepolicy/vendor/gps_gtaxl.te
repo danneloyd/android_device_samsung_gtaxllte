@@ -12,3 +12,14 @@ net_domain(gpsd)
 
 allow hal_gnss_default gps_vendor_data_file:dir rw_dir_perms;
 allow hal_gnss_default gps_vendor_data_file:{ file fifo_file } create_file_perms;
+
+# Kepler waits for the boot animation to finish.
+get_prop(gpsd, bootanim_system_prop)
+
+# GNSSND is an abstract socket served by Samsung gpsd.
+allow hal_gnss_default gpsd:unix_stream_socket connectto;
+allow gpsd rild:unix_stream_socket connectto;
+
+# Samsung RIL checks the GPS client process before accepting its connection.
+allow rild gpsd:dir search;
+allow rild gpsd:file r_file_perms;

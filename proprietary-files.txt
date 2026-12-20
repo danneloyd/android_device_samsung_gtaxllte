@@ -1,7 +1,9 @@
-# GPS - Samsung Kepler, A720SKSU5CUJ2 via gtaxllte LineageOS 21
--vendor/bin/hw/gpsd|481d950abc178b5e444dd2e75d4226614c7c4032
-vendor/etc/gnss/ca.pem|c2141d17a4b303abc871b10e153aac09ba5384c1
--vendor/lib64/hw/gps.default.so|e7130572ed5006dd9c3e792584e650a437dc013e
+# GPS - M205FDDU8CUI1, Android-FW-Dumps/samsung_m20lte_dump 76bce1a93f4d20259a64a8d5f3aa92482202f68a
+-vendor/bin/hw/gpsd|7ee3376bf4dcf4042dfb8e67c1d947a9321eadf0
+# Samsung Kepler libraries - A720SKSU5CUJ2 via gtaxllte LineageOS 21
+-vendor/lib64/libwrappergps.so|e771590eea22f1643c46935983db48f34263fead
+vendor/etc/gnss/ca.pem|c621099c6f52365fc0000bfa53ee9afeba71c605
+-vendor/lib64/hw/gps.default.so|e7130572ed5006dd9c3e792584e650a437dc013e|c4e0c626b6180a6954db595841f24ccbc86a0351
 
 # Wi-Fi and Bluetooth firmware - Qualcomm QCA9377
 # Wi-Fi firmware, board data and Bluetooth nvm from SM-T580 T580XXS5CTK1
@@ -26,7 +28,7 @@ vendor/bin/hw/android.hardware.drm-service.widevine-v17|6b9ef4efe18769e3816de1f3
 
 # SS315AP - Exynos7870-labs/android_vendor_samsung_gtaxllte e04b9855 (arm64)
 -vendor/bin/cbd|3501bc4a474ad9cf970fba283591dc7a10e60413
--vendor/bin/hw/rild;MODULE_SUFFIX=-gtaxllte;OVERRIDES=libril,libreference-ril|2982c9628c9f8f82ff579cdb1273baed47112dfc
+-vendor/bin/hw/rild;MODULE_SUFFIX=-gtaxllte|2982c9628c9f8f82ff579cdb1273baed47112dfc|1539e77cdd0bc3b4a1146e4f9f9ebb307357fc39
 vendor/etc/plmn_delta.bin|6a826cb6a8a1d460403ab2ebccf4f0d7be546ce6
 vendor/etc/plmn_delta_attaio.bin|751a1c7105f1c03fc196689c2a71e2c69aa14e1f
 vendor/etc/plmn_delta_hktw.bin|97a5a4747e8c32d463d8f26254257309b8a03a63
@@ -35,8 +37,8 @@ vendor/etc/plmn_se13.bin|4d6bb7105b5b5645530e4e838071fb8150f45223
 -vendor/lib64/libengmode_client.so|0b9017f7d50e404e96134e382525434036b11b18
 -vendor/lib64/libvkmanager_vendor.so|58ff76e9407725382cb268481a8983a16423f5c6
 -vendor/lib64/libfloatingfeature.so|e895dd52dfed4c32aef15a5555519063c658e11d
--vendor/lib64/libril.so;MODULE_SUFFIX=-gtaxllte|ae21d2979f849435331f7e5c224dd1ce61615eba
--vendor/lib64/libsec-ril.so|fb4bb4fca3bedf95e7e46273d2d27be9b48e962e|7ca4765fe01918eadbd6bce0da0e1d1ba751850a
+-vendor/lib64/libril.so:vendor/lib64/libril-gtaxllte.so|ae21d2979f849435331f7e5c224dd1ce61615eba|5797543d391152d0de90f213508600b50daaa06c
+-vendor/lib64/libsec-ril.so|fb4bb4fca3bedf95e7e46273d2d27be9b48e962e|a5c92288472768ee60c1c931617d570050a8428e
 -vendor/lib64/libsecnativefeature.so|beba21a227a43849d565982c7c3850bdc52552b9
 -vendor/lib64/libsemnativecarrierfeature.so|ca44453cf7cca968606b56936be7de0d214d74be
 -vendor/lib64/vendor.samsung.hardware.radio.bridge@2.0.so|be8b1643c70fcb9c31e062bfc7ac771097770b05

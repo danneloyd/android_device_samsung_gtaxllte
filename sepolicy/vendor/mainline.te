@@ -9,3 +9,8 @@ dontaudit cameraserver vendor_minigbm_prop:file { getattr open read map };
 
 # The vendor.minigbm.* options are device settings in vendor/build.prop
 set_prop(vendor_init, vendor_minigbm_prop)
+
+# Mainline Vibrator discovers FF_RUMBLE via EVIOCGBIT and uploads effects.
+allow hal_vibrator_default input_device:dir { getattr search open read };
+allow hal_vibrator_default input_device:chr_file { getattr open read write ioctl };
+allowxperm hal_vibrator_default input_device:chr_file ioctl { 0x4506 0x4520 0x4535 0x4580 0x4581 };

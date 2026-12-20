@@ -196,6 +196,7 @@ static int init_mailbox_regs(struct modem_ctl *mc)
 
 static int ss310ap_on(struct modem_ctl *mc)
 {
+	void *dram;
 	int ret;
 	int cp_active = mbox_get_value(MCU_CP, mc->mbx_phone_active);
 	int cp_status = mbox_get_value(MCU_CP, mc->mbx_cp_status);
@@ -206,10 +207,21 @@ static int ss310ap_on(struct modem_ctl *mc)
 
 	mc->phone_state = STATE_OFFLINE;
 
-	if (init_mailbox_regs(mc))
-		mif_err("Failed to initialize mbox regs\n");
+	ret = init_mailbox_regs(mc);
+	if (ret)
+		return ret;
 
-	memmove(modem->ipc_base + 0x1000, mc->sysram_alive, 0x800);
+	if (!mc->sysram_alive || !modem->ipc_base || shm_get_sysram_size() < 0x800)
+		return -ENODEV;
+
+	/* Publish the bootloader DRAM parameters before releasing the CP. */
+	dram = kmalloc(0x800, GFP_KERNEL);
+	if (!dram)
+		return -ENOMEM;
+	memcpy_fromio(dram, mc->sysram_alive, 0x800);
+	memcpy_toio(modem->ipc_base + 0x1000, dram, 0x800);
+	wmb();
+	kfree(dram);
 
 	mbox_set_value(MCU_CP, mc->mbx_pda_active, 1);
 

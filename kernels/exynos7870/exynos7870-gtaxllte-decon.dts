@@ -11,6 +11,51 @@
 
 	/delete-node/ gps;
 
+	sound {
+		model = "gtaxllte";
+	};
+
+	/* CP image metadata offset from Samsung exynos7870-gtaxl_common.dtsi. */
+	mif_pdata {
+		reg = <0 0x10000 0x14>;
+
+		mif,ap_clk_table = <
+			/* khz */
+			1586000
+			1482000
+			1352000
+			1248000
+			1144000
+			1014000
+			902000
+			839000
+			757000
+			676000
+			546000
+			449000
+			345000
+			>;
+
+		mif,mif_clk_table = <
+			/* khz */
+			902000
+			825000
+			728000
+			676000
+			546000
+			451000
+			275000
+			>;
+
+		mif,int_clk_table = <
+			/* khz */
+			400000
+			334000
+			200000
+			134000
+			>;
+	};
+
 	reserved-memory {
 		cp_dram: dram-init@affff000 {
 			reg = <0 0xaffff000 0x1000>;
@@ -110,4 +155,18 @@
 		mcu,id = <1>;
 		interrupts = <0 373 IRQ_TYPE_LEVEL_HIGH>;
 	};
+};
+
+/* The AP and Shannon share the S2MPU05 bus. Use the batcher's IRQ. */
+&hsi2c0 {
+	interrupts = <GIC_SPI 371 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 372 IRQ_TYPE_LEVEL_HIGH>;
+	samsung,hsi2c-batcher;
+};
+
+&audmixer {
+	clocks = <&cmu_dispaud CLK_DOUT_DISPAUD_MIXER>,
+		 <&cmu_dispaud CLK_GOUT_DISPAUD_MIXER_AUD_SYSCLK>,
+		 <&cmu_dispaud CLK_GOUT_DISPAUD_CON_CP2AUD_BCK>;
+	clock-names = "audmixer_dout", "audmixer_aclk", "cp_bclk";
 };

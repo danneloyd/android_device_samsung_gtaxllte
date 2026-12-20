@@ -1,0 +1,81 @@
+--- a/drivers/regulator/s2mps11.c
++++ b/drivers/regulator/s2mps11.c
+@@ -2160,6 +2160,62 @@
+ 	return ret;
+ }
+ 
++/* Exynos7870 SM-T585, Samsung drivers/regulator/s2mpu05.c:782-795
++ * (LineageOS 21 b8027e71ae0c). PWREN_MIF and CP power sequencing only.
++ * Only accept the measured boot state or the complete Samsung state.
++ */
++static int gtaxllte_cp_sequence(struct regmap *map)
++{
++	static const struct {
++		u8 reg, mask, initial, target;
++	} seq[] = {
++		{ S2MPU05_REG_SELMIF, 0x1f, 0x00, 0x1f },
++		{ 0x62, 0xff, 0x4f, 0x4e },
++		{ 0x63, 0xff, 0x83, 0x33 },
++		{ 0x64, 0xff, 0x10, 0x54 },
++		{ 0x65, 0xff, 0x00, 0x76 },
++		{ 0x71, 0xff, 0x00, 0x80 },
++		{ 0x72, 0xff, 0x03, 0x0f },
++	};
++	bool initial = true, configured = true;
++	unsigned int val;
++	int i, ret;
++
++	BUILD_BUG_ON(S2MPU05_REG_SELMIF != 0x5a);
++	for (i = 0; i < ARRAY_SIZE(seq); i++) {
++		ret = regmap_read(map, seq[i].reg, &val);
++		if (ret)
++			return ret;
++		initial &= (val & seq[i].mask) == seq[i].initial;
++		configured &= (val & seq[i].mask) == seq[i].target;
++	}
++	if (configured)
++		return 0;
++	if (!initial)
++		return -EUCLEAN;
++
++	for (i = 0; i < ARRAY_SIZE(seq); i++) {
++		ret = regmap_update_bits(map, seq[i].reg, seq[i].mask, seq[i].target);
++		if (ret)
++			goto undo;
++		ret = regmap_read(map, seq[i].reg, &val);
++		if (ret)
++			goto undo;
++		if ((val & seq[i].mask) != seq[i].target) {
++			ret = -EIO;
++			goto undo;
++		}
++	}
++	return 0;
++
++undo:
++	for (; i >= 0; i--)
++		if (regmap_update_bits(map, seq[i].reg, seq[i].mask, seq[i].initial))
++			pr_err("gtaxllte: failed restoring PMIC register %#x\n", seq[i].reg);
++	return ret;
++}
++
++
+ static int s2mps11_pmic_probe(struct platform_device *pdev)
+ {
+ 	struct sec_pmic_dev *iodev = dev_get_drvdata(pdev->dev.parent);
+@@ -2262,6 +2318,15 @@
+ 			return ret;
+ 	}
+ 
++	/* Optional CP setup must never unbind the system regulators. */
++	if (s2mps11->dev_type == S2MPU05 && of_machine_is_compatible("samsung,gtaxllte")) {
++		ret = gtaxllte_cp_sequence(config.regmap);
++		if (ret)
++			dev_warn(&pdev->dev, "CP sequence not verified: %d\n", ret);
++		else
++			dev_info(&pdev->dev, "CP sequence verified\n");
++	}
++
+ 	return 0;
+ }
+ 

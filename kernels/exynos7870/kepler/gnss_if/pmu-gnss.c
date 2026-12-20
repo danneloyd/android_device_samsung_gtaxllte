@@ -9,7 +9,7 @@
 
 #include "pmu-gnss.h"
 
-static void __init set_shdmem_size(struct gnss_ctl *gc, u32 memsz)
+static void set_shdmem_size(struct gnss_ctl *gc, u32 memsz)
 {
 	u32 tmp;
 	gif_err("[GNSS]Set shared mem size: %dB\n", memsz);
@@ -33,7 +33,7 @@ static void __init set_shdmem_size(struct gnss_ctl *gc, u32 memsz)
 #endif
 }
 
-static void __init set_shdmem_base(struct gnss_ctl *gc, u32 shmem_base)
+static void set_shdmem_base(struct gnss_ctl *gc, u32 shmem_base)
 {
 	u32 tmp, base_addr;
 	gif_err("[GNSS]Set shared mem baseaddr : 0x%x\n", shmem_base);
@@ -127,7 +127,7 @@ int gnss_pmu_clear_interrupt(struct gnss_ctl *gc, enum gnss_int_clear gnss_int)
 
 int gnss_pmu_release_reset(struct gnss_ctl *gc)
 {
-	u32 gnss_ctrl = 0;
+	u32 __maybe_unused gnss_ctrl = 0;
 	int ret = 0;
 
 #ifdef USE_IOREMAP_NOPMU
@@ -147,25 +147,12 @@ int gnss_pmu_release_reset(struct gnss_ctl *gc)
 				__raw_readl(gc->pmu_reg + EXYNOS_PMU_GNSS_CTRL_S));
 	}
 #else
-	regmap_read(gc->pmu_reg, EXYNOS_PMU_GNSS_CTRL_NS, &gnss_ctrl);
-	if (!(gnss_ctrl & GNSS_PWRON)) {
-		ret = regmap_update_bits(gc->pmu_reg,
-			EXYNOS_PMU_GNSS_CTRL_NS, GNSS_PWRON, GNSS_PWRON);
-		if (ret < 0) {
-			pr_err("%s: ERR! write Fail: %d\n",
-					__func__, ret);
-			ret = -EIO;
-		}
-	}
+	ret = regmap_update_bits(gc->pmu_reg, EXYNOS_PMU_GNSS_CTRL_NS,
+				 GNSS_PWRON, GNSS_PWRON);
+	if (ret)
+		return ret;
 	ret = regmap_update_bits(gc->pmu_reg, EXYNOS_PMU_GNSS_CTRL_S,
-			GNSS_START, GNSS_START);
-	if (ret < 0)
-		pr_err("ERR! GNSS Release Fail: %d\n", ret);
-	else {
-		regmap_read(gc->pmu_reg, EXYNOS_PMU_GNSS_CTRL_NS, &gnss_ctrl);
-		pr_info("%s, PMU_GNSS_CTRL_S[0x%08x]\n", __func__, gnss_ctrl);
-		ret = -EIO;
-	}
+				 GNSS_START, GNSS_START);
 #endif
 
 	return ret;
@@ -204,7 +191,7 @@ int gnss_pmu_hold_reset(struct gnss_ctl *gc)
 
 int gnss_pmu_power_on(struct gnss_ctl *gc, enum gnss_mode mode)
 {
-	u32 gnss_ctrl;
+	u32 __maybe_unused gnss_ctrl;
 	int ret = 0;
 
 	gif_err("[GNSS] %s: mode[%d]\n", __func__, mode);
@@ -226,16 +213,11 @@ int gnss_pmu_power_on(struct gnss_ctl *gc, enum gnss_mode mode)
 		return -1;
 	}
 #else
-	regmap_read(gc->pmu_reg, EXYNOS_PMU_GNSS_CTRL_NS, &gnss_ctrl);
 	if (mode == GNSS_POWER_ON) {
-		if (!(gnss_ctrl & GNSS_PWRON)) {
-			ret = regmap_update_bits(gc->pmu_reg,
-				EXYNOS_PMU_GNSS_CTRL_NS, GNSS_PWRON, GNSS_PWRON);
-			if (ret < 0)
-				pr_err("%s: ERR! write Fail: %d\n",
-						__func__, ret);
-		}
-
+		ret = regmap_update_bits(gc->pmu_reg, EXYNOS_PMU_GNSS_CTRL_NS,
+					 GNSS_PWRON, GNSS_PWRON);
+		if (ret)
+			return ret;
 		ret = regmap_update_bits(gc->pmu_reg,
 			EXYNOS_PMU_GNSS_CTRL_S, GNSS_START, GNSS_START);
 		if (ret < 0)

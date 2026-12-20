@@ -58,6 +58,7 @@ SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/private
 
 # VINTF
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(DEVICE_PATH)/configs/vintf/framework_matrix.xml
 
 # Wi-Fi: ath10k with the QCA9377 firmware allows STA and AP concurrently,
 # also on different channels. P2P is wpa_supplicant's P2P_DEVICE.

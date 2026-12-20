@@ -173,7 +173,7 @@ PRODUCT_VENDOR_PROPERTIES += \
 # Samsung Kepler, using the T585 shared-memory transport.
 PRODUCT_PACKAGES += \
     android.hardware.gnss-service.gtaxllte \
-    libwrappergps
+    libvndsecril-client
 
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/rootdir/etc/gps/gps.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/gnss/gps.cfg \
@@ -285,3 +285,6 @@ PRODUCT_COPY_FILES += \
 # OTA: extracted by the updater to /tmp/install
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/ota/gtaxl-ota.sh:install/bin/gtaxl-ota.sh
+
+# Samsung radio services
+PRODUCT_COPY_FILES += $(DEVICE_PATH)/rootdir/etc/init/gtaxl-radio.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/gtaxl-radio.rc

@@ -1,0 +1,135 @@
+--- a/sound/soc/samsung/s1402x.c
++++ b/sound/soc/samsung/s1402x.c
+@@ -11,8 +11,8 @@
+  * port, so a sound card must place this device as an extra codec on
+  * the same DAI link as the real codec.
+  *
+- * Only the AP (IN1) path is implemented: CP and BT interfaces are not
+- * usable without the Samsung modem/BT stack.  The block is configured
++ * AP uses IN1. The optional modem uses IN2 and CP2AUD_BCK.
++ * The block is configured
+  * once with a static register sequence (mirroring the downstream
+  * audmixer_init_mixer()), plus a small amount of per-stream state:
+  * data length, 48k/192k system clock and the data-path flush.
+@@ -144,6 +144,10 @@
+ 	struct regmap *regmap;
+ 	struct clk *clk_dout;
+ 	struct clk *clk_aclk;
++	struct clk *cp_bclk;
++	struct mutex voice_lock;
++	bool call;
++	unsigned int volume;
+ };
+ 
+ /* Toggle the data-path reset; call after any configuration change */
+@@ -371,7 +375,97 @@
+ 	{ "AP0 Capture", NULL, "DMIX" },
+ };
+ 
++/* IN2 is clocked by Shannon. Match the S1402X configuration used by
++ * a3y17lte-mainline/exynos7870-audmixer and Samsung's route-cp.
++ * Keep the AP path intact and hold runtime PM until the route is closed.
++ */
++static int voice_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *v)
++{
++	struct s1402x_priv *p = snd_soc_component_get_drvdata(snd_kcontrol_chip(ctl));
++
++	v->value.integer.value[0] = ctl->private_value ? p->volume : p->call;
++	return 0;
++}
++
++static int voice_put(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *v)
++{
++	struct s1402x_priv *p = snd_soc_component_get_drvdata(snd_kcontrol_chip(ctl));
++	unsigned int value = v->value.integer.value[0];
++	int ret;
++
++	guard(mutex)(&p->voice_lock);
++	if (ctl->private_value) {
++		if (value > 7)
++			return -EINVAL;
++		if (p->volume == value)
++			return 0;
++		p->volume = value;
++		if (p->call)
++			regmap_update_bits(p->regmap, S1402X_10_DMIX1, GENMASK(6, 4),
++					   (7 - value) << DMIX1_MIX_LVL2_SHIFT);
++		return 1;
++	}
++
++	if (value > 1)
++		return -EINVAL;
++	if (p->call == value)
++		return 0;
++	if (value) {
++		ret = pm_runtime_resume_and_get(p->dev);
++		if (ret < 0)
++			return ret;
++		ret = clk_prepare_enable(p->cp_bclk);
++		if (ret) {
++			pm_runtime_put(p->dev);
++			return ret;
++		}
++		/* IN2_CTL2: I2S, 32fs, 16 bit. DOUT2 receives codec AIF4IN. */
++		regmap_write(p->regmap, 0x14, 0);
++		regmap_update_bits(p->regmap, S1402X_16_DOUTMX1, GENMASK(5, 3),
++				   DOUTMX1_SEL_AIF4IN << 3);
++		regmap_update_bits(p->regmap, S1402X_0F_DIG_EN, BIT(1), BIT(1));
++		regmap_update_bits(p->regmap, S1402X_10_DMIX1, GENMASK(7, 4),
++				   DMIX1_MIX_EN2 | ((7 - p->volume) << 4));
++		s1402x_reset_data(p);
++	} else {
++		regmap_update_bits(p->regmap, S1402X_10_DMIX1, GENMASK(7, 4), 0);
++		regmap_update_bits(p->regmap, S1402X_0F_DIG_EN, BIT(1), 0);
++		regmap_update_bits(p->regmap, S1402X_16_DOUTMX1, GENMASK(5, 3), 0);
++		s1402x_reset_data(p);
++		clk_disable_unprepare(p->cp_bclk);
++		pm_runtime_put(p->dev);
++	}
++	p->call = value;
++	return 1;
++}
++
++static int voice_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
++{
++	info->type = ctl->private_value ? SNDRV_CTL_ELEM_TYPE_INTEGER : SNDRV_CTL_ELEM_TYPE_BOOLEAN;
++	info->count = 1;
++	info->value.integer.min = 0;
++	info->value.integer.max = ctl->private_value ? 7 : 1;
++	return 0;
++}
++
++static const struct snd_kcontrol_new voice_controls[] = {
++	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "Modem Call Switch",
++	  .info = voice_info, .get = voice_get, .put = voice_put },
++	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "Modem Playback Volume",
++	  .info = voice_info, .get = voice_get, .put = voice_put, .private_value = 1 },
++};
++
++static int voice_probe(struct snd_soc_component *c)
++{
++	struct s1402x_priv *p = snd_soc_component_get_drvdata(c);
++
++	if (!p->cp_bclk)
++		return 0;
++	return snd_soc_add_component_controls(c, voice_controls, ARRAY_SIZE(voice_controls));
++}
++
+ static const struct snd_soc_component_driver s1402x_component = {
++	.probe = voice_probe,
+ 	.name			= "s1402x",
+ 	.dapm_widgets		= s1402x_dapm_widgets,
+ 	.num_dapm_widgets	= ARRAY_SIZE(s1402x_dapm_widgets),
+@@ -407,6 +501,12 @@
+ 	priv->regmap = devm_regmap_init_mmio(dev, base, &s1402x_regmap_conf);
+ 	if (IS_ERR(priv->regmap))
+ 		return PTR_ERR(priv->regmap);
++
++	priv->cp_bclk = devm_clk_get_optional(dev, "cp_bclk");
++	if (IS_ERR(priv->cp_bclk))
++		return PTR_ERR(priv->cp_bclk);
++	mutex_init(&priv->voice_lock);
++	priv->volume = 2;
+ 
+ 	priv->clk_dout = devm_clk_get(dev, "audmixer_dout");
+ 	if (IS_ERR(priv->clk_dout))

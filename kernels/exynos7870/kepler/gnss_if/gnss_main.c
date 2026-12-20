@@ -269,10 +269,12 @@ static int gnss_hiberimg_dl(struct gnss_data *pdata, struct link_device *ld)
 		goto exit_img_dl;
 	}
 
-	if (!fw_entry->size || fw_entry->size > SZ_2M) {
+	if (!fw_entry->size || fw_entry->size > SZ_2M || pdata->ipcmem_offset < SZ_2M) {
 		release_firmware(fw_entry);
 		return -EINVAL;
 	}
+	/* Kepler loads 128 KiB even for a shorter hibernation image. */
+	memset_io(ld->mdm_data->gnss_base, 0, SZ_2M);
 	memcpy_toio(ld->mdm_data->gnss_base, fw_entry->data, fw_entry->size);
 	release_firmware(fw_entry);
 

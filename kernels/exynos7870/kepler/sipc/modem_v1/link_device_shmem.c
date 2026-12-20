@@ -35,9 +35,8 @@
 #include <linux/mcu_ipc.h>
 #include <linux/modem_notifier.h>
 #include <soc/samsung/pmu-cp.h>
-#if defined(CONFIG_ECT)
-#include <soc/samsung/ect_parser.h>
-#endif
+#include <linux/cpufreq.h>
+#include <linux/pm_qos.h>
 
 #include "modem_variation.h"
 #include "modem_utils.h"
@@ -340,74 +339,126 @@ static void cmd_init_start_handler(struct mem_link_device *mld)
 	mif_info("%s: PIF_INIT_DONE -> %s\n", ld->name, mc->name);
 }
 
-#if defined(CONFIG_ECT)
+/* Exynos7870 has one CP link. Only request OPPs exposed by cpufreq.
+ * There is no Exynos7870 MIF/INT devfreq provider on this kernel. */
+static struct freq_qos_request cp_floor[2];
+static DEFINE_MUTEX(cp_floor_lock);
+
+static void cp_vote(unsigned int cluster, u32 khz)
+{
+	struct freq_qos_request *req = &cp_floor[cluster];
+	struct cpufreq_policy *policy;
+	int ret = 0;
+
+	mutex_lock(&cp_floor_lock);
+	policy = cpufreq_cpu_get(cluster ? 4 : 0);
+	if (!policy || !policy->freq_table ||
+	    cpufreq_frequency_table_get_index(policy, khz) < 0)
+		khz = 0;
+	if (!khz) {
+		if (freq_qos_request_active(req))
+			ret = freq_qos_remove_request(req);
+	} else if (freq_qos_request_active(req)) {
+		ret = freq_qos_update_request(req, khz);
+	} else {
+		ret = freq_qos_add_request(&policy->constraints, req,
+					   FREQ_QOS_MIN, khz);
+	}
+	if (policy)
+		cpufreq_cpu_put(policy);
+	mutex_unlock(&cp_floor_lock);
+	if (ret < 0)
+		pr_warn_ratelimited("sipc: CPU QoS failed %d\n", ret);
+}
+
+static u32 cp_level(struct mem_link_device *mld, int index, u32 level)
+{
+	struct freq_table *t = &mld->ect_table_data.ect_table[index];
+
+	return level && level <= t->num_of_table ? t->freq[level - 1] : 0;
+}
+
+static void cp_qos_work(struct work_struct *work)
+{
+	struct mem_link_device *mld =
+		container_of(work, struct mem_link_device, pm_qos_work);
+	unsigned long pending = xchg(&mld->perf_pending, 0);
+	u32 v;
+	int cl;
+
+	if (pending & BIT(0)) {
+		v = mbox_get_value(MCU_CP, mld->mbx_perf_req);
+		/* Legacy packed request is monitored separately from ECT. */
+		pr_debug_ratelimited("sipc: legacy QoS %#x (packed)\n", v);
+		mbox_set_value(MCU_CP, mld->mbx_perf_req, 0);
+	}
+	if (pending & BIT(1)) {
+		v = mbox_get_value(MCU_CP, mld->mbx_perf_req_cpu);
+		cl = v & BIT(31) ? CL0_TABLE : CL1_TABLE;
+		cp_vote(cl, cp_level(mld, cl, v & 0xff));
+	}
+	if (pending & BIT(2)) {
+		v = mbox_get_value(MCU_CP, mld->mbx_perf_req_mif);
+		pr_debug_ratelimited("sipc: MIF request %u kHz (monitor only)\n",
+				    cp_level(mld, MIF_TABLE, v & 0xff));
+	}
+	if (pending & BIT(3)) {
+		v = mbox_get_value(MCU_CP, mld->mbx_perf_req_int);
+		pr_debug_ratelimited("sipc: INT request %u kHz (monitor only)\n",
+				    cp_level(mld, INT_TABLE, v & 0xff));
+	}
+	if (pending & BIT(4)) {
+		cp_vote(0, 0);
+		cp_vote(1, 0);
+	}
+}
+
+static void cp_queue_perf(struct mem_link_device *mld, unsigned int bit)
+{
+	set_bit(bit, &mld->perf_pending);
+	schedule_work(&mld->pm_qos_work);
+}
+
+static void cp_perf(void *data) { cp_queue_perf(data, 0); }
+static void cp_perf_cpu(void *data) { cp_queue_perf(data, 1); }
+static void cp_perf_mif(void *data) { cp_queue_perf(data, 2); }
+static void cp_perf_int(void *data) { cp_queue_perf(data, 3); }
+
+static void cp_install_qos(struct mem_link_device *mld)
+{
+	INIT_WORK(&mld->pm_qos_work, cp_qos_work);
+	if (mbox_request_irq(MCU_CP, mld->irq_perf_req, cp_perf, mld) ||
+	    mbox_request_irq(MCU_CP, mld->irq_perf_req_cpu, cp_perf_cpu, mld) ||
+	    mbox_request_irq(MCU_CP, mld->irq_perf_req_mif, cp_perf_mif, mld) ||
+	    mbox_request_irq(MCU_CP, mld->irq_perf_req_int, cp_perf_int, mld))
+		pr_warn("sipc: incomplete CP QoS IRQ registration\n");
+}
+
 static void write_clk_table_to_shmem(struct mem_link_device *mld)
 {
-	struct clock_table *clk_tb;
-	u32 *clk_data_base, *clk_data_entry;
-	struct ect_table_data *ect_table_data = &mld->ect_table_data;
-	struct freq_table *ect_table;
-	int i, j;
+	struct ect_table_data *data = &mld->ect_table_data;
+	struct {
+		struct clock_table header;
+		u32 values[MAX_TABLE_COUNT * FREQ_MAX_LV];
+	} wire = {};
+	unsigned int n = 0, i;
 
-	if (mld->clk_table == NULL) {
-		mif_err("clk_table is not defined\n");
+	BUILD_BUG_ON(sizeof(wire) > SHM_4M_RESERVED_SZ);
+	if (!mld->clk_table || !data->parser_version[0])
 		return;
+	memcpy(wire.header.parser_version, data->parser_version, 4);
+	wire.header.total_table_count = MAX_TABLE_COUNT;
+	for (i = 0; i < MAX_TABLE_COUNT; i++) {
+		struct freq_table *t = &data->ect_table[i];
+
+		memcpy(wire.header.table_info[i].table_name, t->tag, 4);
+		wire.header.table_info[i].table_count = t->num_of_table;
+		memcpy(wire.values + n, t->freq, t->num_of_table * sizeof(u32));
+		n += t->num_of_table;
 	}
-
-	clk_tb = (struct clock_table *)mld->clk_table;
-
-	strlcpy(clk_tb->parser_version, ect_table_data->parser_version,
-			sizeof(clk_tb->parser_version));
-	clk_tb->total_table_count = get_total_table_count(ect_table_data);
-
-	/* Write ECT TOC */
-	for (i = 0; i < clk_tb->total_table_count; i++) {
-		ect_table = get_ordered_table(ect_table_data, i);
-
-		strlcpy(clk_tb->table_info[i].table_name, ect_table->tag,
-				sizeof(clk_tb->table_info[i].table_name));
-		clk_tb->table_info[i].table_count = ect_table->num_of_table;
-	}
-
-	clk_data_base = (u32 *)&clk_tb->table_info[clk_tb->total_table_count];
-
-	/* Write ECT Values */
-	clk_data_entry = clk_data_base;
-
-	for (i = 0; i < clk_tb->total_table_count; i++) {
-		ect_table = get_ordered_table(ect_table_data, i);
-
-		for (j = 0; j < ect_table->num_of_table; j++) {
-			*clk_data_entry = ect_table->freq[j];
-			clk_data_entry++;
-		}
-	}
-
-	/* Print all ECT values */
-	mif_info("PARSER_VERSION: %.4s\n", clk_tb->parser_version);
-	mif_info("TOTAL_TABLE_COUNT: %d\n", clk_tb->total_table_count);
-
-	for (i = 0; i < clk_tb->total_table_count; i++) {
-		mif_info("TABLE_NAME[%d] : %.4s\n", i+1,
-			clk_tb->table_info[i].table_name);
-		mif_info("TABLE_COUNT[%d]: %d\n", i+1,
-			clk_tb->table_info[i].table_count);
-	}
-
-	clk_data_entry = clk_data_base;
-
-	for (i = 0; i < clk_tb->total_table_count; i++) {
-		for (j = 0; j < clk_tb->table_info[i].table_count; j++)
-			mif_info("CLOCK_TABLE[%d][%d] : %d\n",
-				i+1, j+1, *clk_data_entry++);
-	}
+	memcpy_toio(mld->clk_table, &wire, sizeof(wire.header) + n * sizeof(u32));
+	wmb();
 }
-#else
-static void write_clk_table_to_shmem(struct mem_link_device *mld)
-{
-	mif_err("ERROR: Please check write_clk_table_to_shmem()\n");
-}
-#endif
 
 static void cmd_phone_start_handler(struct mem_link_device *mld)
 {
@@ -1894,6 +1945,7 @@ static void shmem_boot_on(struct link_device *ld, struct io_device *iod)
 	struct mem_link_device *mld = to_mem_link_device(ld);
 	unsigned long flags;
 
+	cp_queue_perf(mld, 4);
 	atomic_set(&mld->cp_boot_done, 0);
 
 	spin_lock_irqsave(&mld->state_lock, flags);
@@ -1923,7 +1975,7 @@ static int shmem_xmit_boot(struct link_device *ld, struct io_device *iod,
 	struct mem_link_device *mld = to_mem_link_device(ld);
 #ifndef CONFIG_FREE_CP_RSVD_MEMORY
 	struct resource *cpmem_info = mld->syscp_info;
-	u32 *mem_info;
+	u32 mem_info[SHM_MEM + 1];
 #endif
 	void __iomem *dst;
 	void __user *src;
@@ -1962,16 +2014,23 @@ static int shmem_xmit_boot(struct link_device *ld, struct io_device *iod,
 	dst = (void __iomem *)(v_base + mf.m_offset);
 	src = (void __user *)((unsigned long)mf.binary);
 #ifndef CONFIG_FREE_CP_RSVD_MEMORY
-	if (mf.m_offset == (u32)cpmem_info->start) {
-		mem_info = (u32 *)src;
-		if (*(mem_info + CP_MEM) != mld->boot_size) {
+	if (!cpmem_info) {
+		mif_err("%s: missing CP memory information resource\n", ld->name);
+		return -ENODEV;
+	}
+	if (mf.m_offset == cpmem_info->start) {
+		if (mf.len < sizeof(mem_info))
+			return -EINVAL;
+		if (copy_from_user(mem_info, src, sizeof(mem_info)))
+			return -EFAULT;
+		if (mem_info[CP_MEM] != mld->boot_size) {
 			mif_err("%s: ERR! Not correct CP Reserved memory[%x != %x]\n",
-				__func__, *(mem_info + CP_MEM), (u32)mld->boot_size);
+				__func__, mem_info[CP_MEM], (u32)mld->boot_size);
 			return -EFAULT;
 		}
-		if (*(mem_info + SHM_MEM) != mld->size) {
+		if (mem_info[SHM_MEM] != mld->size) {
 			mif_err("%s: ERR! Not correct CP shared memory[%x != %x]\n",
-				__func__, *(mem_info + SHM_MEM), (u32)mld->size);
+				__func__, mem_info[SHM_MEM], (u32)mld->size);
 			return -EFAULT;
 		}
 	}
@@ -2158,6 +2217,7 @@ static void shmem_close_tx(struct link_device *ld)
 	struct mem_link_device *mld = to_mem_link_device(ld);
 	unsigned long flags;
 
+	cp_queue_perf(mld, 4);
 	spin_lock_irqsave(&mld->state_lock, flags);
 	mld->state = LINK_STATE_OFFLINE;
 	spin_unlock_irqrestore(&mld->state_lock, flags);
@@ -2307,7 +2367,7 @@ static void shmem_tx_state_handler(void *data)
 	}
 }
 
-/* Downstream bus frequency votes require Samsung ECT and PM QoS. */
+
 static void remap_4mb_map_to_ipc_dev(struct mem_link_device *mld)
 {
 	struct link_device *ld = &mld->link_dev;
@@ -2431,7 +2491,7 @@ static void remap_4mb_map_to_ipc_dev(struct mem_link_device *mld)
 static int shmem_rx_setup(struct link_device *ld)
 {
 	ld->rx_wq = alloc_workqueue(
-			"mem_rx_work", WQ_HIGHPRI | WQ_CPU_INTENSIVE, 1);
+			"mem_rx_work", WQ_PERCPU | WQ_HIGHPRI | WQ_CPU_INTENSIVE, 1);
 	if (!ld->rx_wq) {
 		mif_err("%s: ERR! fail to create rx_wq\n", ld->name);
 		return -ENOMEM;
@@ -2663,10 +2723,14 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
 
 	/* Parsing devfreq, cpufreq table from ECT */
 	err = exynos_devfreq_parse_ect(&mld->ect_table_data);
-	if (err) {
-		mif_err("%s: Failed to parse ECT\n", ld->name);
-		goto error;
-	}
+	if (err)
+		pr_warn("sipc: ECT unavailable (%d), no frequency table sent\n", err);
+	else
+		pr_debug("sipc: ECT CL0/CL1/MIF/INT levels %d/%d/%d/%d\n",
+			mld->ect_table_data.ect_table[0].num_of_table,
+			mld->ect_table_data.ect_table[1].num_of_table,
+			mld->ect_table_data.ect_table[2].num_of_table,
+			mld->ect_table_data.ect_table[3].num_of_table);
 
 	mld->mbx_perf_req = modem->mbx->mbx_cp2ap_perf_req;
 	mld->mbx_perf_req_cpu = modem->mbx->mbx_cp2ap_perf_req_cpu;
@@ -2686,7 +2750,7 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
 	mld->int_clk_table = modem->mbx->int_clk_table;
 	mld->int_clk_cnt = modem->mbx->int_clk_cnt;
 
-/* Downstream bus frequency votes require Samsung ECT and PM QoS. */
+
 	/**
 	 * For TX Flow-control command from CP
 	 */
@@ -2706,6 +2770,7 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
 	if (!mld->pktlog)
 		mif_err("packet log device create fail\n");
 
+	cp_install_qos(mld);
 	mld->syscp_info = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 
 	mif_info("---\n");

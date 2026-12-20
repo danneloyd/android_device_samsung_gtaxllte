@@ -50,7 +50,7 @@
  */
 static inline u16 recv_int2ap(struct shmem_link_device *shmd)
 {
-	return (u16)mbox_get_value(MCU_GNSS, shmd->irq_gnss2ap_ipc_msg);
+	return (u16)mbox_get_value(MCU_GNSS, shmd->reg_rx_ipc_msg);
 }
 
 /**
@@ -394,6 +394,7 @@ static void write_ipc_to_txq(struct shmem_link_device *shmd,
 
 	/* Write data to the TXQ */
 	circ_write(buff, src, qsize, in, len);
+	wmb();
 
 	/* Update new head (in) pointer */
 	set_txq_head(shmd, circ_new_pointer(qsize, in, len));
@@ -664,7 +665,8 @@ static int kepler_req_bcmd(struct link_device *ld, u16 cmd_id, u16 flags,
 	/* Flags: Command flags */
 	/* Param1/2 : Paramter 1/2 */
 
-	ctrl[CTRL0] = (flags << 16) + cmd_id;
+	reinit_completion(&ld->bcmd_cmpl);
+	ctrl[CTRL0] = ((u32)flags << 16) | cmd_id;
 	ctrl[CTRL1] = param1;
 	ctrl[CTRL2] = param2;
 	gif_debug("%s : set param  0 : 0x%x, 1 : 0x%x, 2 : 0x%x\n",
@@ -678,17 +680,22 @@ static int kepler_req_bcmd(struct link_device *ld, u16 cmd_id, u16 flags,
 	 */
 	mbox_set_value(MCU_GNSS, shmd->reg_bcmd_ctrl[CTRL3], 0xff);
 
+	wmb();
 	mbox_set_interrupt(MCU_GNSS, shmd->int_ap2gnss_bcmd);
 
 	if (ld->gc->gnss_state == STATE_OFFLINE) {
 		gif_debug("Set POWER ON!!!!\n");
-		ld->gc->ops.gnss_power_on(ld->gc);
+		ret = ld->gc->ops.gnss_power_on(ld->gc);
+		if (ret < 0)
+			return ret;
 	} else if (ld->gc->gnss_state == STATE_HOLD_RESET) {
 		purge_txq(ld);
 		purge_rxq(ld);
 		clear_shmem_map(shmd);
 		gif_debug("Set RELEASE RESET!!!!\n");
-		ld->gc->ops.gnss_release_reset(ld->gc);
+		ret = ld->gc->ops.gnss_release_reset(ld->gc);
+		if (ret < 0)
+			return ret;
 	}
 
 	if (cmd_id == 0x4) /* BLC_Branch does not have return value */
@@ -696,16 +703,18 @@ static int kepler_req_bcmd(struct link_device *ld, u16 cmd_id, u16 flags,
 
 	ret = wait_for_completion_interruptible_timeout(&ld->bcmd_cmpl,
 						timeout);
-	if (ret == 0) {
+	if (ret <= 0) {
 #ifndef USE_SIMPLE_WAKE_LOCK
 		__pm_relax(shmd->wlock);
 #endif
+		if (ret < 0)
+			return ret;
 		gif_err("%s: bcmd TIMEOUT!\n", ld->name);
 		return -EIO;
 	}
 
 	ret_val = mbox_get_value(MCU_GNSS, shmd->reg_bcmd_ctrl[CTRL3]);
-	gif_debug("BCMD cmd_id 0x%x returned 0x%x\n", cmd_id, ret_val);
+	pr_info_ratelimited("Kepler BCMD %x flags=%x param1=%x param2=%x result=%x\n", cmd_id, flags, param1, param2, ret_val);
 
 	return ret_val;
 }

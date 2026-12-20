@@ -2,10 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The LineageOS Project
 # SPDX-License-Identifier: Apache-2.0
 #
-"""OTA steps for gtaxllte: ota/gtaxl-ota.sh checks the partition table and
-keeps the addon backup on USERDATA; vbmeta, which the non-A/B package does
-not write, is written at the end.
-"""
+"""Full test OTA for the migrated SM-T585. No addon backup or data writes."""
 
 import common
 
@@ -22,15 +19,9 @@ def FullOTA_InstallBegin(info):
       'run_program("/system/bin/sh", "%s", "check") == 0 || '
       'abort("E3004: gtaxllte: the partition table is not migrated, '
       'install the repartition package first");' % OTA_SH)
-  info.script.AppendExtra(
-      'run_program("/system/bin/sh", "%s", "prepare") == 0 || '
-      'abort("E3004: gtaxllte: no room for the addon backup, see '
-      '/tmp/gtaxl-ota.log");' % OTA_SH)
-
 
 def FullOTA_InstallEnd(info):
   data = info.input_zip.read("IMAGES/vbmeta.img")
   common.ZipWriteStr(info.output_zip, "vbmeta.img", data)
   info.script.AppendExtra(
-      'package_extract_file("vbmeta.img", "/dev/block/by-name/vbmeta");')
-  info.script.AppendExtra('run_program("/system/bin/sh", "%s", "finish");' % OTA_SH)
+      'package_extract_file("vbmeta.img", "/dev/block/by-name/vbmeta") || abort("vbmeta write failed");')

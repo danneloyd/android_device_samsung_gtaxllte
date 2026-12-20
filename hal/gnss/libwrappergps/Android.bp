@@ -1,18 +1,11 @@
-//
-// SPDX-FileCopyrightText: 2026 The LineageOS Project
-// SPDX-License-Identifier: Apache-2.0
-//
-
-// Replacement for Samsung's libwrappergps, loaded by gpsd; the RIL bridge
-// it provides on modem devices is a no-op on Wi-Fi models
-package {
-    default_applicable_licenses: ["Android-Apache-2.0"],
-}
-
+// Samsung multi-client RIL interface used by the T585 GPS daemon.
+// Source: Exynos7870-labs/android_hardware_samsung, 340c2b58099de516e76d33b1f10578e33df44f90
 cc_library_shared {
-    name: "libwrappergps",
-    srcs: ["wrappergps.c"],
+    name: "libvndsecril-client",
+    srcs: ["secril-client.cpp"],
     vendor: true,
     compile_multilib: "64",
-    cflags: ["-Wall", "-Werror"],
+    cflags: ["-DUSES_VND_SECRIL", "-Wall", "-Werror"],
+    header_libs: ["ril_headers"],
+    shared_libs: ["libbinder", "libcutils", "libhardware_legacy", "liblog", "libutils", "librilutils"],
 }

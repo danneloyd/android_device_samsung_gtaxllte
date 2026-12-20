@@ -54,7 +54,11 @@ def ath10k_firmware_container(ctx, file, file_path, *args, **kwargs):
 
 blob_fixups: blob_fixups_user_type = {
     # HIDL transport and HwBinder are part of libhidlbase on this target.
+    'vendor/lib64/libril-gtaxllte.so': blob_fixup().fix_soname(),
+    'vendor/bin/hw/rild': blob_fixup()
+        .replace_needed('libril.so', 'libril-gtaxllte.so'),
     'vendor/lib64/libsec-ril.so': blob_fixup()
+        .replace_needed('libril.so', 'libril-gtaxllte.so')
         .remove_needed('libhidltransport.so')
         .remove_needed('libhwbinder.so'),
     'vendor/lib64/hw/gps.default.so': blob_fixup().fix_soname(),
@@ -69,7 +73,6 @@ module = ExtractUtilsModule(
     namespace_imports=['hardware/samsung'],
     lib_fixups={
         **lib_fixups,
-        'libril': lambda lib, partition: 'libril-gtaxllte',
     },
 )
 
