@@ -1,4 +1,4 @@
-# Boot images of gtaxlwifi
+# Boot images for SM-T585 (gtaxllte)
 
 S-BOOT, Samsung's signed bootloader, starts BOOT (p9) or RECOVERY (p10) as
 Samsung boot images. It ignores the command line in the image, refuses
