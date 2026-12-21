@@ -8,4 +8,8 @@ on fs
 
 # No misc partition on the factory partition table
 on post-fs
+    wait /dev/block/zram0 5
+    write /sys/block/zram0/disksize 939524096
+    exec u:r:recovery:s0 root root -- /system/bin/toybox mkswap /dev/block/zram0
+    exec u:r:recovery:s0 root root -- /system/bin/toybox swapon /dev/block/zram0
     exec u:r:recovery:s0 root root -- /system/bin/sh /system/etc/gtaxl-misc.sh
