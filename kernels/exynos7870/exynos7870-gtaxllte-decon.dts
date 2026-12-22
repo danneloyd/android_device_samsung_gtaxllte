@@ -170,3 +170,30 @@
 		 <&cmu_dispaud CLK_GOUT_DISPAUD_CON_CP2AUD_BCK>;
 	clock-names = "audmixer_dout", "audmixer_aclk", "cp_bclk";
 };
+
+/* SM5703 MUIC reports the ID pin through extcon. */
+&usbdrd {
+	usb@0 {
+		/delete-property/ usb-role-switch;
+		dr_mode = "otg";
+		extcon = <&muic>;
+	};
+};
+
+&cpucl0_opp_table {
+	opp-1690000000 {
+		status = "fail";
+		opp-hz = /bits/ 64 <1690000000>;
+		opp-microvolt = <0 0 1300000>;
+		clock-latency-ns = <140000>;
+	};
+};
+
+&cpucl1_opp_table {
+	opp-1690000000 {
+		status = "fail";
+		opp-hz = /bits/ 64 <1690000000>;
+		opp-microvolt = <0 0 1300000>;
+		clock-latency-ns = <140000>;
+	};
+};

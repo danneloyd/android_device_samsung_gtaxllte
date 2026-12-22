@@ -37,3 +37,9 @@ voice_patch="$here/gtaxllte-voice.patch"
 if ! git -C "$kernel" apply --reverse --check "$voice_patch" 2>/dev/null; then
     git -C "$kernel" apply "$voice_patch"
 fi
+
+# USB host power, shared torch and the loader-gated T585 CPU level.
+usb_cpu_patch="$here/gtaxllte-usb-cpu.patch"
+if ! git -C "$kernel" apply --reverse --check "$usb_cpu_patch" 2>/dev/null; then
+    git -C "$kernel" apply "$usb_cpu_patch"
+fi

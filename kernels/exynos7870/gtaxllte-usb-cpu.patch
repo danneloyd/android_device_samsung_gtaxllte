@@ -1,0 +1,405 @@
+--- a/drivers/mfd/sm5703.c
++++ b/drivers/mfd/sm5703.c
+@@ -97,6 +97,14 @@
+ 	unsigned int dev_id;
+ 	int ret;
+ 
++	struct sm5703_boost *boost_lock;
++
++	boost_lock = devm_kzalloc(dev, sizeof(*boost_lock), GFP_KERNEL);
++	if (!boost_lock)
++		return -ENOMEM;
++	mutex_init(&boost_lock->lock);
++	dev_set_drvdata(dev, boost_lock);
++
+ 	regmap = devm_regmap_init_i2c(i2c, &sm5703_regmap_config);
+ 	if (IS_ERR(regmap))
+ 		return dev_err_probe(dev, PTR_ERR(regmap),
+--- a/drivers/power/supply/sm5703-charger.c
++++ b/drivers/power/supply/sm5703-charger.c
+@@ -90,6 +90,8 @@
+ 	struct mutex lock;
+ 	enum power_supply_charge_behaviour behaviour;
+ 	bool temp_blocked;
++	bool hosting, host_active, paused, fault;
++	struct delayed_work host_work;
+ 
+ 	/*
+ 	 * Operating range of the cell in millidegrees, from the battery
+@@ -252,6 +254,8 @@
+ /* Call with chg->lock held. */
+ static int sm5703_charger_apply_enable(struct sm5703_charger *chg)
+ {
++	if (chg->hosting)
++		return 0;
+ 	return sm5703_charger_enable(chg,
+ 			chg->behaviour == POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO &&
+ 			!chg->temp_blocked);
+@@ -443,7 +447,7 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	if (!(status5 & SM5703_STATUS5_VBUSOK)) {
++	if (READ_ONCE(chg->hosting) || !(status5 & SM5703_STATUS5_VBUSOK)) {
+ 		*val = POWER_SUPPLY_STATUS_DISCHARGING;
+ 		return 0;
+ 	}
+@@ -507,7 +511,7 @@
+ 		ret = regmap_read(chg->regmap, SM5703_REG_STATUS5, &tmp);
+ 		if (ret)
+ 			return ret;
+-		val->intval = !!(tmp & SM5703_STATUS5_VBUSOK);
++		val->intval = !READ_ONCE(chg->hosting) && (tmp & SM5703_STATUS5_VBUSOK);
+ 		return 0;
+ 	case POWER_SUPPLY_PROP_CHARGE_TYPE:
+ 		ret = regmap_read(chg->regmap, SM5703_REG_STATUS3, &tmp);
+@@ -711,6 +715,116 @@
+ };
+ ATTRIBUTE_GROUPS(sm5703_charger);
+ 
++
++/* The charger and the camera LED share the boost converter. */
++static bool sm5703_host_safe(struct sm5703_charger *chg, bool start)
++{
++	unsigned int st, mode;
++	int temp, health, ret;
++	union power_supply_propval soc;
++	struct power_supply *fg;
++
++	if (chg->paused || extcon_get_state(chg->edev, EXTCON_USB_HOST) != 1 ||
++	    extcon_get_state(chg->edev, EXTCON_USB) != 0 ||
++	    sm5703_charger_usb_type(chg) != POWER_SUPPLY_USB_TYPE_UNKNOWN ||
++	    regmap_read(chg->regmap, SM5703_REG_STATUS1, &st) ||
++	    (st & (SM5703_STATUS1_BATOVP | SM5703_STATUS1_OTGFAIL)) ||
++	    regmap_read(chg->regmap, SM5703_REG_STATUS5, &st) ||
++	    (st & SM5703_STATUS5_VBUSOVP) ||
++	    (start && (st & SM5703_STATUS5_VBUSOK)) ||
++	    regmap_read(chg->regmap, SM5703_REG_CNTL, &mode) ||
++	    (mode & SM5703_CNTL_OPERATION_MODE_MASK) !=
++		(start ? SM5703_CNTL_OPERATION_MODE_CHARGING_OFF :
++			 SM5703_CNTL_OPERATION_MODE_USB_OTG) ||
++	    sm5703_charger_get_health(chg, &health) ||
++	    health != POWER_SUPPLY_HEALTH_GOOD ||
++	    sm5703_charger_battery_temp(chg, &temp) ||
++	    temp < 15000 || temp >= 40000)
++		return false;
++
++	fg = power_supply_get_by_name("sm5703-fuelgauge");
++	if (!fg)
++		return false;
++	ret = power_supply_get_property(fg, POWER_SUPPLY_PROP_CAPACITY, &soc);
++	power_supply_put(fg);
++	return !ret && soc.intval >= 15;
++}
++
++static int sm5703_host_off(struct sm5703_charger *chg)
++{
++	int ret = sm5703_charger_enable(chg, false);
++
++	if (ret)
++		return ret;
++	chg->host_active = false;
++	return regmap_update_bits(chg->regmap, SM5703_REG_FLEDCNTL6, 0xf, 5);
++}
++
++static void sm5703_host_work(struct work_struct *work)
++{
++	struct sm5703_charger *chg = container_of(to_delayed_work(work),
++						 struct sm5703_charger, host_work);
++	struct sm5703_boost *boost_lock = dev_get_drvdata(chg->dev->parent);
++	unsigned int val;
++	int host;
++
++	guard(mutex)(&chg->lock);
++	guard(mutex)(&boost_lock->lock);
++	if (chg->paused)
++		return;
++	host = extcon_get_state(chg->edev, EXTCON_USB_HOST);
++	if (host != 1) {
++		if (!chg->hosting)
++			return;
++		if (sm5703_host_off(chg))
++			goto retry;
++		boost_lock->reserved = false;
++		chg->hosting = false;
++		chg->fault = false;
++		sm5703_charger_apply_enable(chg);
++		power_supply_changed(chg->psy);
++		return;
++	}
++	if (!chg->hosting) {
++		if (regmap_read(chg->regmap, SM5703_REG_FLEDCNTL1, &val) ||
++		    (val & 3))
++			goto retry;
++		boost_lock->reserved = true;
++		chg->hosting = true;
++		if (sm5703_charger_enable(chg, false))
++			chg->fault = true;
++		goto retry;
++	}
++	if (chg->fault)
++		goto stop;
++	if (!sm5703_host_safe(chg, !chg->host_active))
++		goto stop;
++	if (!chg->host_active) {
++		/* OTG 500 mA, 5 V. Verify the settings before sourcing VBUS. */
++		if (regmap_update_bits(chg->regmap, SM5703_REG_OTGCURRENTCNTL, 3, 0) ||
++		    regmap_read(chg->regmap, SM5703_REG_OTGCURRENTCNTL, &val) ||
++		    (val & 3) ||
++		    regmap_update_bits(chg->regmap, SM5703_REG_FLEDCNTL6, 0xf, 10) ||
++		    regmap_read(chg->regmap, SM5703_REG_FLEDCNTL6, &val) ||
++		    (val & 0xf) != 10 || !sm5703_host_safe(chg, true) ||
++		    regmap_update_bits(chg->regmap, SM5703_REG_CNTL,
++				       SM5703_CNTL_OPERATION_MODE_MASK,
++				       SM5703_CNTL_OPERATION_MODE_USB_OTG))
++			goto stop;
++		chg->host_active = true;
++		power_supply_changed(chg->psy);
++	}
++retry:
++	queue_delayed_work(system_freezable_wq, &chg->host_work,
++			   msecs_to_jiffies(chg->host_active ? 500 : 150));
++	return;
++stop:
++	chg->fault = true;
++	if (sm5703_host_off(chg))
++		goto retry;
++	dev_warn(chg->dev, "OTG disabled until unplug\n");
++}
++
+ static void sm5703_charger_extcon_work(struct work_struct *work)
+ {
+ 	struct sm5703_charger *chg = container_of(work, struct sm5703_charger,
+@@ -734,6 +848,7 @@
+ 	struct sm5703_charger *chg = container_of(nb, struct sm5703_charger,
+ 						  extcon_nb);
+ 
++	mod_delayed_work(system_freezable_wq, &chg->host_work, 0);
+ 	schedule_work(&chg->extcon_work);
+ 
+ 	return NOTIFY_OK;
+@@ -793,6 +908,9 @@
+ 	struct sm5703_charger *chg = data;
+ 
+ 	cancel_work_sync(&chg->extcon_work);
++	cancel_delayed_work_sync(&chg->host_work);
++	if (chg->hosting)
++		sm5703_host_off(chg);
+ }
+ 
+ static void sm5703_charger_cancel_temp_work(void *data)
+@@ -815,6 +933,8 @@
+ 		return -ENOMEM;
+ 
+ 	chg->dev = dev;
++	platform_set_drvdata(pdev, chg);
++	INIT_DELAYED_WORK(&chg->host_work, sm5703_host_work);
+ 	chg->behaviour = POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO;
+ 	INIT_DELAYED_WORK(&chg->temp_work, sm5703_charger_temp_work);
+ 
+@@ -928,6 +1048,7 @@
+ 					     "Failed to register extcon notifier\n");
+ 
+ 		/* A cable may already be in when we get here. */
++		mod_delayed_work(system_freezable_wq, &chg->host_work, 0);
+ 		schedule_work(&chg->extcon_work);
+ 	}
+ 
+@@ -942,8 +1063,46 @@
+ };
+ MODULE_DEVICE_TABLE(of, sm5703_charger_of_match);
+ 
++
++static int sm5703_pause(struct device *dev)
++{
++	struct sm5703_charger *chg = dev_get_drvdata(dev);
++	struct sm5703_boost *boost = dev_get_drvdata(dev->parent);
++	int ret = 0;
++
++	guard(mutex)(&chg->lock);
++	guard(mutex)(&boost->lock);
++	if (chg->hosting) {
++		ret = sm5703_host_off(chg);
++		if (ret)
++			return ret;
++	}
++	chg->paused = true;
++	return 0;
++}
++
++static int sm5703_resume(struct device *dev)
++{
++	struct sm5703_charger *chg = dev_get_drvdata(dev);
++
++	guard(mutex)(&chg->lock);
++	chg->paused = false;
++	if (chg->edev)
++		mod_delayed_work(system_freezable_wq, &chg->host_work, 0);
++	return 0;
++}
++
++static void sm5703_shutdown(struct platform_device *pdev)
++{
++	sm5703_pause(&pdev->dev);
++}
++
++static DEFINE_SIMPLE_DEV_PM_OPS(sm5703_pm, sm5703_pause, sm5703_resume);
++
+ static struct platform_driver sm5703_charger_driver = {
++	.shutdown = sm5703_shutdown,
+ 	.driver = {
++		.pm = pm_sleep_ptr(&sm5703_pm),
+ 		.name		= "sm5703-charger",
+ 		.of_match_table	= sm5703_charger_of_match,
+ 	},
+--- a/include/linux/mfd/sm5703.h
++++ b/include/linux/mfd/sm5703.h
+@@ -29,6 +29,12 @@
+ #define SM5703_REG_STATUS3		0x0a
+ #define SM5703_REG_STATUS4		0x0b
+ 
++#include <linux/mutex.h>
++struct sm5703_boost {
++	struct mutex lock;
++	bool reserved;
++};
++
+ #define SM5703_REG_CNTL			0x0c
+ #define SM5703_REG_VBUSCNTL		0x0d
+ #define SM5703_REG_CHGCNTL1		0x0e
+--- a/drivers/leds/flash/leds-sm5703.c
++++ b/drivers/leds/flash/leds-sm5703.c
+@@ -61,6 +61,7 @@
+ #define SM5703_FLASH_TIMEOUT_MAX_US	1600000
+ 
+ struct sm5703_flash {
++	bool otg_movie;
+ 	struct device *dev;
+ 	struct regmap *regmap;
+ 	struct mutex lock;
+@@ -105,6 +106,29 @@
+ 	unsigned int mode;
+ 	int ret;
+ 
++	struct sm5703_boost *boost_lock = dev_get_drvdata(flash->dev->parent);
++
++	guard(mutex)(&boost_lock->lock);
++	/* In OTG the port owns the converter. Only switch the movie LED. */
++	if (boost_lock->reserved) {
++		if (fleden == SM5703_FLEDEN_FLASH)
++			return -EBUSY;
++		if (fleden == SM5703_FLEDEN_MOVIE) {
++			ret = regmap_read(flash->regmap, SM5703_REG_CNTL, &mode);
++			if (ret)
++				return ret;
++			if ((mode & SM5703_CNTL_OPERATION_MODE_MASK) !=
++			    SM5703_CNTL_OPERATION_MODE_USB_OTG)
++				return -EBUSY;
++		}
++		ret = regmap_update_bits(flash->regmap, SM5703_REG_FLEDCNTL1,
++					 SM5703_FLEDEN_MASK, fleden);
++		if (!ret) {
++			flash->fleden = fleden;
++			flash->otg_movie = fleden == SM5703_FLEDEN_MOVIE;
++		}
++		return ret;
++	}
+ 	if (fleden == flash->fleden)
+ 		return 0;
+ 
+@@ -114,6 +138,11 @@
+ 		if (ret)
+ 			return ret;
+ 
++		if (flash->otg_movie) {
++			flash->otg_movie = false;
++			flash->fleden = fleden;
++			return 0;
++		}
+ 		ret = regmap_update_bits(flash->regmap, SM5703_REG_CNTL,
+ 					 SM5703_CNTL_OPERATION_MODE_MASK,
+ 					 flash->saved_mode);
+@@ -127,6 +156,8 @@
+ 		if (ret)
+ 			return ret;
+ 		flash->saved_mode = mode & SM5703_CNTL_OPERATION_MODE_MASK;
++		if (flash->saved_mode == SM5703_CNTL_OPERATION_MODE_USB_OTG)
++			return -EBUSY;
+ 	}
+ 
+ 	ret = regmap_update_bits(flash->regmap, SM5703_REG_FLEDCNTL6,
+--- a/drivers/clk/samsung/clk-cpu.c
++++ b/drivers/clk/samsung/clk-cpu.c
+@@ -658,10 +658,8 @@
+ 	/*
+ 	 * Sanity check: the target rate must be listed in the configuration
+ 	 * data. The divider fields are unused on this SoC: no divider on the
+-	 * CPU path is level-dependent, and the one level-dependent divider in
+-	 * the ECT (HPM, an unused sensor) is deliberately left at its boot
+-	 * value - see the divider comment in clk-exynos7870.c.
+-	 */
++	 * CPU path is level-dependent, and the HPM divider is handled below.
++ */
+ 	while ((cfg_data->prate * 1000) != ndata->new_rate) {
+ 		if (cfg_data->prate == 0)
+ 			return -EINVAL;
+@@ -684,6 +682,20 @@
+ 
+ 	spin_lock_irqsave(cpuclk->lock, flags);
+ 
++	/* Keep the unused HPM monitor below 400 MHz on both clusters. */
++	if (ndata->new_rate == 1690 * MHZ) {
++		u32 hpm = readl(base + 0x420);
++
++		if ((hpm & 7) < 4) {
++			writel((hpm & ~7U) | 4, base + 0x420);
++			udelay(E7870_DIV_STAB_TIME);
++			if ((readl(base + 0x420) & 7) != 4) {
++				spin_unlock_irqrestore(cpuclk->lock, flags);
++				return -EIO;
++			}
++		}
++	}
++
+ 	/* Select the alternate parent */
+ 	mux_reg = readl(base + regs->mux_sel);
+ 	writel(mux_reg | E7870_MUX_SEL, base + regs->mux_sel);
+--- a/drivers/clk/samsung/clk-exynos7870.c
++++ b/drivers/clk/samsung/clk-exynos7870.c
+@@ -808,7 +808,7 @@
+  *
+  * All 17 tuples are listed; which of them are reachable is decided by the
+  * clk-cpu cfg data and the OPP tables: 2002/1924 are disabled in the ECT
+- * DVFS block, and 1794/1690 have no voltage in the fused ASV table.
++ * DVFS block, and 1794 has no voltage in the fused ASV table.
+  */
+ static const struct samsung_pll_rate_table cpucl_pll_rates[] __initconst = {
+ 	PLL_35XX_RATE(26 * MHZ, 2002000000U, 231, 3, 0),
+@@ -862,10 +862,7 @@
+  * RUN_MONITOR=4, DIV "PLL"=2 - the latter is off the CPU path, cores
+  * run at full mux rate). The one exception is HPM, which the vendor DFS
+  * reprograms per level (div 5/4/3 from top to bottom of the scale). It
+- * is left at its boot value (div 4): worst case 1586/4 = 396.5 MHz, still
+- * below the 2002/5 = 400.4 MHz the vendor feeds the HPM sensor at the top
+- * level, and the sensor is unused here. Everything is modelled read-only
+- * and never reprogrammed.
++ * stays at div 4 until the optional 1690 MHz level needs div 5.
+  */
+ static const struct samsung_div_clock cpucl0_div_clks[] __initconst = {
+ 	DIV_F(CLK_DOUT_CPUCL0_1, "dout_cpucl0_1", "gout_cpucl0_mux",
+@@ -926,12 +923,13 @@
+  * unused by the Exynos7870 clk-cpu layout (no divider programming, see
+  * the divider comment above the cpucl0_div_clks table).
+  *
+- * Only the 13 usable levels are listed: the ECT DVFS block disables
+- * 2002/1924, and 1794/1690 have no valid voltage in the fused ASV table.
++ * 1690 is gated by the T585 loader; the ECT DVFS block disables
++ * 2002/1924, and 1794 has no valid voltage in the fused ASV table.
+  * The clk-cpu pre-rate handler rejects any rate not listed here, so this
+  * table is what keeps the CPUs off those levels.
+  */
+ static const struct exynos_cpuclk_cfg_data exynos7870_cluster_clk_d[] __initconst = {
++	{ 1690000, 0, 0 },
+ 	{ 1586000, 0, 0 },
+ 	{ 1482000, 0, 0 },
+ 	{ 1352000, 0, 0 },
